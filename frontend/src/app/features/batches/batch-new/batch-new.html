@@ -1,0 +1,370 @@
+<div class="min-h-screen w-full flex flex-col bg-background">
+  <!-- Cabecera fija blanca -->
+  <header class="sticky top-0 z-30 w-full bg-surface border-b border-border-subtle">
+    <div
+      class="w-full max-w-[1120px] mx-auto px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-md"
+    >
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a
+          routerLink="/batches"
+          class="inline-flex items-center gap-gutter-xs text-on-surface-muted hover:text-primary font-body text-label-md whitespace-nowrap transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+            arrow_back
+          </span>
+          <span>Mis BDs</span>
+        </a>
+
+        <span class="h-5 w-px bg-border-subtle shrink-0" aria-hidden="true"></span>
+
+        <app-brand-mark />
+      </div>
+
+      <button
+        type="button"
+        (click)="logout()"
+        class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer"
+      >
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+        <span class="font-body text-label-md">Cerrar sesión</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full bg-background py-gutter-xl px-page-margin">
+    <div class="w-full max-w-[1120px] mx-auto flex flex-col gap-gutter-lg">
+      <!-- Zona superior: Carga de archivo Excel -->
+      <section aria-label="Carga de archivo Excel">
+        <article
+          class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm p-gutter-lg flex flex-col gap-gutter-md"
+        >
+          <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <h1 class="font-headline text-headline-md text-on-surface">
+                Carga de archivo Excel
+              </h1>
+              <p class="font-body text-body-md text-on-surface-muted">
+                Sube la plantilla con los datos de afiliados para validar su estructura antes de continuar.
+              </p>
+            </div>
+
+            @if (activeFileName()) {
+              <div
+                class="inline-flex items-center gap-gutter-sm bg-primary-container text-on-primary-container px-gutter-md py-gutter-xs rounded border border-border-subtle/60"
+              >
+                <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                  description
+                </span>
+                <span class="font-body text-label-sm max-w-[260px] truncate" [title]="activeFileName()">
+                  {{ activeFileName() }}
+                </span>
+                @if (selectedFile() && !isUploading()) {
+                  <button
+                    type="button"
+                    aria-label="Quitar archivo seleccionado"
+                    (click)="clearFile()"
+                    class="inline-flex items-center justify-center text-on-surface-muted hover:text-error transition-colors cursor-pointer"
+                  >
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      close
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+          </header>
+
+          <!-- Nombre opcional del lote -->
+          <label class="flex flex-col gap-gutter-xs w-full max-w-md">
+            <span class="font-body text-label-md text-on-surface">
+              Nombre del lote
+              <span class="text-text-secondary font-normal">(opcional)</span>
+            </span>
+            <input
+              type="text"
+              name="batchName"
+              placeholder="Ej. Padrón Afiliados Diciembre 2026"
+              [ngModel]="batchName()"
+              (ngModelChange)="batchName.set($event)"
+              [disabled]="isUploading()"
+              class="w-full bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-md py-gutter-xs min-h-10 font-body text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60 transition-colors duration-state-change ease-state-change"
+            />
+            <span class="font-body text-label-sm text-text-secondary">
+              Si se deja vacío, se utilizará el nombre del archivo sin extensión.
+            </span>
+          </label>
+
+          <!-- Dropzone -->
+          <div
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave($event)"
+            (drop)="onDrop($event)"
+            [class]="
+              isDragging()
+                ? 'border-2 border-dashed border-primary bg-primary-container/40 rounded-md px-gutter-xl py-gutter-lg flex flex-col items-center justify-center text-center gap-gutter-sm transition-colors duration-state-change ease-state-change'
+                : 'border-2 border-dashed border-border-subtle bg-surface-subtle/60 rounded-md px-gutter-xl py-gutter-lg flex flex-col items-center justify-center text-center gap-gutter-sm transition-colors duration-state-change ease-state-change'
+            "
+          >
+            <span class="material-symbols-outlined text-[32px] text-primary" aria-hidden="true">
+              upload_file
+            </span>
+            <div class="flex flex-col gap-gutter-xs">
+              <p class="font-body text-title-sm text-on-surface">
+                Arrastra y suelta tu archivo Excel aquí
+              </p>
+              <p class="font-body text-label-sm text-on-surface-muted">
+                Formato admitido: .xlsx (máx. 10 MB) · Columnas: NSS, CURP, Apellido Paterno, Apellido Materno, Nombre
+              </p>
+            </div>
+            <input
+              #fileInput
+              type="file"
+              accept=".xlsx"
+              class="hidden"
+              aria-label="Seleccionar archivo Excel"
+              (change)="onFileSelected($event)"
+            />
+            <div class="pt-gutter-xs flex flex-wrap items-center justify-center gap-gutter-sm">
+              <button
+                type="button"
+                [disabled]="isUploading()"
+                (click)="fileInput.click()"
+                class="inline-flex items-center justify-center gap-gutter-sm bg-surface text-primary border border-primary hover:bg-primary-container disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  folder_open
+                </span>
+                <span class="font-body text-label-lg">Seleccionar archivo</span>
+              </button>
+
+              @if (selectedFile()) {
+                <button
+                  type="button"
+                  [disabled]="isUploading()"
+                  (click)="uploadFile()"
+                  class="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer"
+                >
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    cloud_upload
+                  </span>
+                  <span class="font-body text-label-lg">
+                    {{ isUploading() ? 'Procesando Excel...' : 'Cargar archivo' }}
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (errorMessage()) {
+            <div
+              role="alert"
+              class="flex items-start gap-gutter-xs bg-error-row-surface border border-error-row-accent rounded px-gutter-md py-gutter-sm font-body text-label-sm text-error-row-text"
+            >
+              <span class="material-symbols-outlined text-[18px] text-error-row-accent shrink-0" aria-hidden="true">
+                error
+              </span>
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+
+          @if (uploadedBatch(); as batch) {
+            <div
+              role="status"
+              class="flex items-center gap-gutter-xs bg-primary-container border border-primary/20 rounded px-gutter-md py-gutter-sm font-body text-label-sm text-on-primary-container"
+            >
+              <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+                check_circle
+              </span>
+              <span>
+                Lote <strong>{{ batch.name }}</strong> guardado correctamente con
+                <strong>{{ batch.totalRecords }}</strong> registros.
+              </span>
+            </div>
+          }
+        </article>
+      </section>
+
+      <!-- Zona inferior: Tabla de vista previa en tarjeta blanca -->
+      @if (uploadedBatch(); as batch) {
+        <section aria-label="Vista previa de datos cargados">
+          <article
+            class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden flex flex-col"
+          >
+            <header
+              class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface"
+            >
+              <div class="flex items-center gap-gutter-sm">
+                <h2 class="font-body text-title-sm text-on-surface">
+                  Vista previa de datos cargados
+                </h2>
+                <span class="font-mono text-mono-sm text-text-secondary">
+                  · {{ batch.name }}
+                </span>
+              </div>
+              <span class="font-body text-label-sm text-on-surface-muted tabular-nums">
+                {{ batch.totalRecords }}
+                {{ batch.totalRecords === 1 ? 'registro detectado' : 'registros detectados' }}
+              </span>
+            </header>
+
+            <div class="w-full overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-subtle border-b border-border-subtle">
+                  <tr>
+                    <th
+                      scope="col"
+                      class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
+                    >
+                      ID
+                    </th>
+                    <th
+                      scope="col"
+                      class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
+                    >
+                      NSS
+                    </th>
+                    <th
+                      scope="col"
+                      class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
+                    >
+                      CURP
+                    </th>
+                    <th
+                      scope="col"
+                      class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
+                    >
+                      Apellido Paterno
+                    </th>
+                    <th
+                      scope="col"
+                      class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
+                    >
+                      Apellido Materno
+                    </th>
+                    <th
+                      scope="col"
+                      class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
+                    >
+                      Nombre
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle bg-surface">
+                  @if (isLoadingPage()) {
+                    <tr>
+                      <td
+                        colspan="6"
+                        class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted"
+                      >
+                        Cargando registros...
+                      </td>
+                    </tr>
+                  } @else if (affiliates().length === 0) {
+                    <tr>
+                      <td
+                        colspan="6"
+                        class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted"
+                      >
+                        No hay registros para mostrar.
+                      </td>
+                    </tr>
+                  } @else {
+                    @for (row of affiliates(); track row.id) {
+                      <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+                        <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-text-secondary tabular-nums whitespace-nowrap">
+                          {{ row.id }}
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface tabular-nums whitespace-nowrap">
+                          {{ row.nss }}
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface tabular-nums whitespace-nowrap">
+                          {{ row.curp || '—' }}
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface whitespace-nowrap">
+                          {{ row.apellidoPaterno || '—' }}
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface whitespace-nowrap">
+                          {{ row.apellidoMaterno || '—' }}
+                        </td>
+                        <td class="px-gutter-md py-gutter-sm font-body text-body-md text-on-surface whitespace-nowrap">
+                          {{ row.nombre || '—' }}
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <footer
+              class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-t border-border-subtle bg-surface"
+            >
+              <!-- Izquierda: Paginación de 20 en 20 -->
+              @if (pagination(); as meta) {
+                <div class="flex flex-wrap items-center gap-gutter-md">
+                  <span class="font-body text-label-sm text-on-surface-muted tabular-nums">
+                    {{ paginationSummary() }}
+                  </span>
+                  <nav aria-label="Paginación de vista previa" class="inline-flex items-center gap-gutter-xs">
+                    <button
+                      type="button"
+                      aria-label="Página anterior"
+                      [disabled]="!meta.hasPrevPage || isLoadingPage()"
+                      (click)="goToPage(meta.page - 1)"
+                      class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer"
+                    >
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        chevron_left
+                      </span>
+                    </button>
+
+                    @for (pageNum of visiblePages(); track pageNum) {
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Página ' + pageNum"
+                        [attr.aria-current]="pageNum === meta.page ? 'page' : null"
+                        [disabled]="isLoadingPage()"
+                        (click)="goToPage(pageNum)"
+                        [class]="
+                          pageNum === meta.page
+                            ? 'inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary font-body text-label-sm tabular-nums cursor-pointer'
+                            : 'inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-label-sm tabular-nums transition-colors duration-state-change ease-state-change cursor-pointer'
+                        "
+                      >
+                        {{ pageNum }}
+                      </button>
+                    }
+
+                    <button
+                      type="button"
+                      aria-label="Página siguiente"
+                      [disabled]="!meta.hasNextPage || isLoadingPage()"
+                      (click)="goToPage(meta.page + 1)"
+                      class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer"
+                    >
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        chevron_right
+                      </span>
+                    </button>
+                  </nav>
+                </div>
+              }
+
+              <!-- Derecha: Botón principal Siguiente -->
+              <button
+                type="button"
+                (click)="goNext()"
+                class="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer"
+              >
+                <span class="font-body text-label-lg">Siguiente</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  arrow_forward
+                </span>
+              </button>
+            </footer>
+          </article>
+        </section>
+      }
+    </div>
+  </main>
+</div>

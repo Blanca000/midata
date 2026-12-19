@@ -1,0 +1,393 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Datos Afiliado — Portal Financiero</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#184BA1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#064298',
+        'primary-active': '#002D6E',
+        'primary-container': '#EDF0FF',
+        'on-primary-container': '#001944',
+        'background': '#EEEEEE',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-subtle': '#F7F7F7',
+        'on-surface-muted': '#555F6F',
+        'border-subtle': '#C6C6C6',
+        'placeholder': '#8D8D8D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-row-surface': '#F3CBC8',
+        'error-row-accent': '#B54223',
+        'error-row-text': '#8C2D14',
+        'warning': '#A96721',
+        'warning-surface': '#F9ECDF',
+        'warning-text': '#7C450A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'title-sm': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Cabecera fija blanca -->
+    <header class="sticky top-0 z-30 w-full bg-surface border-b border-border-subtle">
+      <div class="w-full max-w-[1200px] mx-auto px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">account_balance</span>
+          <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Portal Financiero</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Ver datos</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center justify-center bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
+            <span class="font-body text-label-md" data-design-text-token="label-md">Cerrar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de navegación con 3 pestañas -->
+      <nav aria-label="Secciones de validación" class="w-full border-t border-border-subtle/60 bg-surface">
+        <div class="w-full max-w-[1200px] mx-auto px-page-margin flex items-center gap-gutter-lg">
+          <a href="#datos-afiliado" aria-current="page" class="inline-flex items-center py-gutter-sm border-b-2 border-primary text-primary font-body text-label-lg whitespace-nowrap">
+            <span data-design-text-token="label-lg">Datos Afiliado</span>
+          </a>
+          <a href="#datos-solicitante" class="inline-flex items-center py-gutter-sm border-b-2 border-transparent text-on-surface-muted hover:text-on-surface font-body text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Datos Solicitante</span>
+          </a>
+          <a href="#detalle-concepto" class="inline-flex items-center py-gutter-sm border-b-2 border-transparent text-on-surface-muted hover:text-on-surface font-body text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Detalle Concepto</span>
+          </a>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 w-full max-w-[1200px] mx-auto px-page-margin py-gutter-lg flex flex-col gap-gutter-md">
+      <!-- COMPONENT: card-action -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden flex flex-col">
+        <header class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface">
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-body text-title-sm text-on-surface" data-design-text-token="title-sm">Datos Afiliado</h1>
+            <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">· 64 registros</span>
+          </div>
+          <div class="inline-flex items-center gap-gutter-xs bg-error-row-surface border border-error-row-accent rounded px-gutter-sm py-gutter-xs">
+            <span class="material-symbols-outlined text-[16px] text-error-row-accent" aria-hidden="true">error</span>
+            <span class="font-body text-label-sm text-error-row-text" data-design-text-token="label-sm">1 registro requiere enlace en «Pegar aquí»</span>
+          </div>
+        </header>
+
+        <!-- COMPONENT: table-interactive -->
+        <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-subtle border-b border-border-subtle">
+              <tr>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">ID</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">Nombre completo</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">NSS</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">CURP</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">Link CURP</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">LINK NSS</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">Pegar aquí</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="afiliado-tbody" class="divide-y divide-border-subtle bg-surface">
+              <!-- Filas renderizadas por JS (20 por página) -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pie de tabla: paginación a la izquierda y botón Aceptar en #184BA1 a la derecha -->
+        <footer class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-t border-border-subtle bg-surface">
+          <div class="flex flex-wrap items-center gap-gutter-md">
+            <span id="pagination-summary" class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">Mostrando 1–20 de 64 registros</span>
+            <nav aria-label="Paginación de afiliados" class="inline-flex items-center gap-gutter-xs">
+              <button id="prev-page-btn" type="button" aria-label="Página anterior" disabled class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+              </button>
+              <div id="page-numbers" class="inline-flex items-center gap-gutter-xs"></div>
+              <button id="next-page-btn" type="button" aria-label="Página siguiente" class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+              </button>
+            </nav>
+          </div>
+
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer">
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Aceptar</span>
+          </button>
+        </footer>
+      </article>
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      var baseRecords = [
+        { nombre: 'Luis Alberto', paterno: 'González', materno: 'Mendoza', nss: '42987612345', curp: 'GOML850314HDFRRL09' },
+        { nombre: 'Ana Sofía', paterno: 'Rodríguez', materno: 'Hernández', nss: '15897430218', curp: 'ROHA910722MNLGZN04' },
+        { nombre: 'Carlos Eduardo', paterno: 'Martínez', materno: 'Vázquez', nss: '33019482716', curp: 'MAVC781105HJCBRN02' },
+        { nombre: 'María Fernanda', paterno: 'López', materno: 'Pérez', nss: '71928374650', curp: 'LOPE880219MDFRRS07' },
+        { nombre: 'Alejandro', paterno: 'Sánchez', materno: 'García', nss: '54829103847', curp: 'SAGA930930HGTLRN01' },
+        { nombre: 'Gabriela', paterno: 'Ramírez', materno: 'Torres', nss: '62019485732', curp: 'RATG820412MVERRN05' },
+        { nombre: 'Jorge Iván', paterno: 'Flores', materno: 'Díaz', nss: '83910294857', curp: 'FLDJ950618HBCMRN08' },
+        { nombre: 'Rosa Elena', paterno: 'Cruz', materno: 'Morales', nss: '19283746501', curp: 'CRMR871203MSLPZN03' },
+        { nombre: 'Ricardo', paterno: 'Moreno', materno: 'Jiménez', nss: '27481920384', curp: 'MOJR900125HPBLRN06' },
+        { nombre: 'Valeria', paterno: 'Herrera', materno: 'Castro', nss: '90817263549', curp: 'HECV840811MYUCRN02' },
+        { nombre: 'Raúl Arturo', paterno: 'Medina', materno: 'Ortiz', nss: '48291038475', curp: 'MEOR920507HDFVRN04' },
+        { nombre: 'Lucía', paterno: 'Vargas', materno: 'Gutiérrez', nss: '61728394056', curp: 'VAGL891019MJCLRN09' },
+        { nombre: 'Sergio Daniel', paterno: 'Castillo', materno: 'Reyes', nss: '37482910293', curp: 'CARS860328HCHLRN01' },
+        { nombre: 'Diana Laura', paterno: 'Méndez', materno: 'Navarro', nss: '59102938471', curp: 'MEND940714MNLVRN07' },
+        { nombre: 'Ulises', paterno: 'Aguilar', materno: 'Ruiz', nss: '82736451920', curp: 'AGRU810902HGTOZN05' },
+        { nombre: 'Patricia', paterno: 'Delgado', materno: 'Luna', nss: '14725836904', curp: 'DELP961121MDFRRN03' },
+        { nombre: 'Ernesto', paterno: 'Ríos', materno: 'Vega', nss: '25836914702', curp: 'RIVE830609HQRORN08' },
+        { nombre: 'Claudia', paterno: 'Silva', materno: 'Cortés', nss: '36914725803', curp: 'SILC900417MTAMRN02' },
+        { nombre: 'Miguel Ángel', paterno: 'Ortega', materno: 'Mejía', nss: '74185296309', curp: 'ORME870823HSINRN06' },
+        { nombre: 'Héctor', paterno: 'Domínguez', materno: 'Chávez', nss: '85296374108', curp: 'DOCH950210MCOARN04' }
+      ];
+
+      var allRecords = [];
+      for (var i = 0; i < 64; i++) {
+        var src = baseRecords[i % baseRecords.length];
+        var suffix = String(10 + i).slice(-2);
+        var idStr = String(i + 1).padStart(3, '0');
+        var isError = i === 2; // Fila 003 en estado de error con campo vacío
+        allRecords.push({
+          id: idStr,
+          nombre: src.nombre,
+          paterno: src.paterno,
+          materno: src.materno,
+          nss: src.nss.slice(0, 9) + suffix,
+          curp: src.curp.slice(0, 16) + suffix,
+          isError: isError,
+          pastedValue: isError ? '' : 'https://portal.imss.gob.mx/afiliado/' + idStr + '-' + suffix
+        });
+      }
+
+      var pageSize = 20;
+      var currentPage = 1;
+      var totalPages = Math.ceil(allRecords.length / pageSize);
+
+      var tbody = document.getElementById('afiliado-tbody');
+      var summary = document.getElementById('pagination-summary');
+      var pageNumbers = document.getElementById('page-numbers');
+      var prevBtn = document.getElementById('prev-page-btn');
+      var nextBtn = document.getElementById('next-page-btn');
+
+      function renderTable() {
+        var start = (currentPage - 1) * pageSize;
+        var end = Math.min(start + pageSize, allRecords.length);
+        var slice = allRecords.slice(start, end);
+
+        tbody.innerHTML = '';
+        slice.forEach(function (row) {
+          var tr = document.createElement('tr');
+          if (row.isError) {
+            tr.className = 'bg-error-row-surface text-error-row-text border-l-4 border-error-row-accent';
+          } else {
+            tr.className = 'hover:bg-surface-subtle transition-colors duration-state-change ease-state-change';
+          }
+
+          var textColorClass = row.isError ? 'text-error-row-text' : 'text-on-surface';
+
+          var textCells = [
+            { text: row.id, mono: true },
+            { text: row.nombre + ' ' + row.paterno + ' ' + row.materno, mono: false },
+            { text: row.nss, mono: true },
+            { text: row.curp, mono: true }
+          ];
+
+          textCells.forEach(function (cell) {
+            var td = document.createElement('td');
+            td.className = cell.mono
+              ? 'px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums whitespace-nowrap ' + textColorClass
+              : 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap ' + textColorClass;
+            var span = document.createElement('span');
+            span.setAttribute('data-design-text-token', cell.mono ? 'mono-sm' : 'body-md');
+            span.textContent = cell.text;
+            td.appendChild(span);
+            tr.appendChild(td);
+          });
+
+          function createCopyCell(label, valueToCopy) {
+            var tdCopy = document.createElement('td');
+            tdCopy.className = 'px-gutter-sm py-gutter-xs whitespace-nowrap';
+            var copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = row.isError
+              ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer'
+              : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer';
+            copyBtn.innerHTML = '<span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span><span data-design-text-token="label-sm">' + label + '</span>';
+            copyBtn.addEventListener('click', function () {
+              var labelSpan = copyBtn.querySelector('[data-design-text-token]');
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(valueToCopy).catch(function () {});
+              }
+              if (labelSpan) {
+                labelSpan.textContent = 'Copiado';
+                setTimeout(function () {
+                  labelSpan.textContent = label;
+                }, 1400);
+              }
+            });
+            tdCopy.appendChild(copyBtn);
+            return tdCopy;
+          }
+
+          // Columna: Link CURP
+          tr.appendChild(createCopyCell('Copiar CURP', 'https://portal.imss.gob.mx/curp/' + row.curp));
+
+          // Columna: LINK NSS
+          tr.appendChild(createCopyCell('Copiar NSS', 'https://portal.imss.gob.mx/nss/' + row.nss));
+
+          // Columna: Pegar aquí (campo de texto)
+          var tdPaste = document.createElement('td');
+          tdPaste.className = 'px-gutter-sm py-gutter-xs whitespace-nowrap';
+          var input = document.createElement('input');
+          input.type = 'text';
+          input.value = row.pastedValue;
+          input.placeholder = 'Pegar aquí';
+          input.setAttribute('aria-label', 'Pegar aquí para registro ' + row.id);
+          if (row.isError) {
+            input.setAttribute('aria-invalid', 'true');
+            input.className = 'w-44 bg-surface text-error-row-accent placeholder:text-error-row-accent/70 border border-error-row-accent rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:ring-1 focus:ring-error-row-accent';
+          } else {
+            input.className = 'w-44 bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary';
+          }
+          input.addEventListener('input', function (e) {
+            row.pastedValue = e.target.value;
+          });
+          tdPaste.appendChild(input);
+          tr.appendChild(tdPaste);
+
+          tbody.appendChild(tr);
+        });
+
+        summary.textContent = 'Mostrando ' + (start + 1) + '–' + end + ' de ' + allRecords.length + ' registros';
+        prevBtn.disabled = currentPage === 1;
+        nextBtn.disabled = currentPage === totalPages;
+
+        pageNumbers.innerHTML = '';
+        for (var p = 1; p <= totalPages; p++) {
+          (function (pageNum) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            var isActive = pageNum === currentPage;
+            btn.className = isActive
+              ? 'inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary font-body text-label-sm tabular-nums cursor-pointer'
+              : 'inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-label-sm tabular-nums transition-colors duration-state-change ease-state-change cursor-pointer';
+            btn.setAttribute('aria-label', 'Página ' + pageNum);
+            if (isActive) btn.setAttribute('aria-current', 'page');
+            btn.textContent = String(pageNum);
+            btn.addEventListener('click', function () {
+              currentPage = pageNum;
+              renderTable();
+            });
+            pageNumbers.appendChild(btn);
+          })(p);
+        }
+      }
+
+      prevBtn.addEventListener('click', function () {
+        if (currentPage > 1) {
+          currentPage--;
+          renderTable();
+        }
+      });
+
+      nextBtn.addEventListener('click', function () {
+        if (currentPage < totalPages) {
+          currentPage++;
+          renderTable();
+        }
+      });
+
+      renderTable();
+    })();
+  </script>
+
+
+</body></html>

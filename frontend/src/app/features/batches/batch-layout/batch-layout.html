@@ -1,0 +1,159 @@
+<div class="min-h-screen w-full flex flex-col bg-background">
+  <!-- Cabecera fija blanca -->
+  <header class="w-full bg-surface border-b border-border-subtle">
+    <div
+      class="w-full max-w-[1280px] mx-auto px-page-margin py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md"
+    >
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <a
+          routerLink="/batches"
+          class="inline-flex items-center gap-gutter-xs text-on-surface-muted hover:text-primary font-body text-label-md whitespace-nowrap transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+            arrow_back
+          </span>
+          <span>Mis BDs</span>
+        </a>
+
+        <span class="h-5 w-px bg-border-subtle shrink-0" aria-hidden="true"></span>
+
+        <app-brand-mark />
+
+        @if (batchName()) {
+          <span
+            class="hidden sm:inline-block font-mono text-mono-sm text-text-secondary truncate max-w-[260px]"
+            [title]="batchName()"
+          >
+            {{ batchName() }}
+          </span>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <button
+          type="button"
+          [disabled]="isExporting() || !batchId()"
+          (click)="onExportExcel()"
+          class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+            download
+          </span>
+          <span class="font-body text-label-md">
+            {{ isExporting() ? 'Exportando...' : 'Exportar a Excel' }}
+          </span>
+        </button>
+
+        <a
+          routerLink="ver-datos"
+          routerLinkActive
+          #rlaVerDatos="routerLinkActive"
+          [attr.aria-current]="rlaVerDatos.isActive ? 'page' : null"
+          [class]="
+            rlaVerDatos.isActive
+              ? 'inline-flex items-center justify-center gap-gutter-xs border bg-primary text-on-primary border-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer'
+              : 'inline-flex items-center justify-center gap-gutter-xs border bg-surface text-on-surface border-border-subtle hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer'
+          "
+        >
+          <span
+            [class]="
+              rlaVerDatos.isActive
+                ? 'material-symbols-outlined text-[18px] text-on-primary'
+                : 'material-symbols-outlined text-[18px] text-primary'
+            "
+            aria-hidden="true"
+          >
+            visibility
+          </span>
+          <span class="font-body text-label-md">Ver datos</span>
+        </a>
+
+        <button
+          type="button"
+          (click)="logout()"
+          class="inline-flex items-center justify-center bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer"
+        >
+          <span class="font-body text-label-md">Cerrar</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de navegación con 3 pestañas -->
+    <nav
+      aria-label="Secciones de validación"
+      class="w-full border-t border-border-subtle/60 bg-surface"
+    >
+      <div
+        class="w-full max-w-[1280px] mx-auto px-page-margin flex items-center gap-gutter-lg overflow-x-auto"
+      >
+        <a
+          routerLink="datos-afiliado"
+          routerLinkActive="border-primary text-primary"
+          [routerLinkActiveOptions]="{ exact: true }"
+          #rlaAfiliado="routerLinkActive"
+          [class.border-transparent]="!rlaAfiliado.isActive"
+          [class.text-on-surface-muted]="!rlaAfiliado.isActive"
+          [attr.aria-current]="rlaAfiliado.isActive ? 'page' : null"
+          class="inline-flex items-center py-gutter-sm border-b-2 hover:text-on-surface font-body text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change"
+        >
+          Datos Afiliado
+        </a>
+        <a
+          routerLink="datos-solicitante"
+          routerLinkActive="border-primary text-primary"
+          [routerLinkActiveOptions]="{ exact: true }"
+          #rlaSolicitante="routerLinkActive"
+          [class.border-transparent]="!rlaSolicitante.isActive"
+          [class.text-on-surface-muted]="!rlaSolicitante.isActive"
+          [attr.aria-current]="rlaSolicitante.isActive ? 'page' : null"
+          class="inline-flex items-center py-gutter-sm border-b-2 hover:text-on-surface font-body text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change"
+        >
+          Datos Solicitante
+        </a>
+        <a
+          routerLink="detalle-concepto"
+          routerLinkActive="border-primary text-primary"
+          [routerLinkActiveOptions]="{ exact: true }"
+          #rlaConcepto="routerLinkActive"
+          [class.border-transparent]="!rlaConcepto.isActive"
+          [class.text-on-surface-muted]="!rlaConcepto.isActive"
+          [attr.aria-current]="rlaConcepto.isActive ? 'page' : null"
+          class="inline-flex items-center py-gutter-sm border-b-2 hover:text-on-surface font-body text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change"
+        >
+          Detalle Concepto
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Contenido principal -->
+  <main
+    class="flex-1 w-full max-w-[1280px] mx-auto px-page-margin py-gutter-lg flex flex-col gap-gutter-md"
+  >
+    @if (actionNotice()) {
+      <div
+        role="status"
+        class="flex items-center gap-gutter-sm bg-primary-container text-on-primary-container border border-primary/20 rounded px-gutter-md py-gutter-sm font-body text-label-sm"
+      >
+        <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+          check_circle
+        </span>
+        <span>{{ actionNotice() }}</span>
+      </div>
+    }
+
+    @if (actionError()) {
+      <div
+        role="alert"
+        class="flex items-center gap-gutter-sm bg-error-row-surface text-error-row-text border border-error-row-accent rounded px-gutter-md py-gutter-sm font-body text-label-sm"
+      >
+        <span class="material-symbols-outlined text-[18px] text-error-row-accent" aria-hidden="true">
+          error
+        </span>
+        <span>{{ actionError() }}</span>
+      </div>
+    }
+
+    <router-outlet />
+  </main>
+</div>

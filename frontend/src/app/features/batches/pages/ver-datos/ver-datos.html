@@ -1,0 +1,512 @@
+<section class="flex flex-col gap-gutter-md">
+  <!-- Barra superior fija: buscador rápido + 5 pestañas de filtro con contadores -->
+  <div
+    class="sticky top-0 z-20 -mx-page-margin px-page-margin py-gutter-sm bg-surface border-y border-border-subtle shadow-sm"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+      <!-- Buscador rápido (debounce 250ms) -->
+      <div class="relative flex items-center w-full max-w-xs">
+        <span
+          class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-gutter-sm pointer-events-none"
+          aria-hidden="true"
+        >
+          search
+        </span>
+        <input
+          type="search"
+          placeholder="Buscar por Nombre, NSS, CURP o ID"
+          aria-label="Buscador rápido"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="onSearchInput($event)"
+          class="w-full bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded pl-9 pr-gutter-sm py-gutter-xs min-h-9 font-body text-label-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+        />
+      </div>
+
+      <!-- 5 pestañas de filtro con contadores en tiempo real -->
+      <div
+        role="tablist"
+        aria-label="Filtros de teléfono"
+        class="flex flex-wrap items-center gap-gutter-xs"
+      >
+        @for (tab of filterTabs; track tab.id) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeFilter() === tab.id"
+            (click)="selectFilter(tab.id)"
+            [class]="
+              activeFilter() === tab.id
+                ? 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-primary-container text-on-primary-container border border-primary/30 font-body text-label-sm cursor-pointer transition-colors duration-state-change ease-state-change'
+                : 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle border border-border-subtle font-body text-label-sm cursor-pointer transition-colors duration-state-change ease-state-change'
+            "
+          >
+            <span>{{ tab.label }}</span>
+            <span class="font-mono text-mono-sm tabular-nums">
+              ({{ getCountForTab(tab.id) }})
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (feedbackMessage()) {
+    <div
+      role="status"
+      class="flex items-center gap-gutter-xs bg-primary-container border border-primary/20 rounded px-gutter-md py-gutter-sm font-body text-label-sm text-on-primary-container"
+    >
+      <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+        check_circle
+      </span>
+      <span>{{ feedbackMessage() }}</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div
+      role="alert"
+      class="flex items-center gap-gutter-xs bg-error-row-surface border border-error-row-accent rounded px-gutter-md py-gutter-sm font-body text-label-sm text-error-row-text"
+    >
+      <span class="material-symbols-outlined text-[18px] text-error-row-accent shrink-0" aria-hidden="true">
+        error
+      </span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Tabla principal compacta (6 columnas o 8 columnas en Pendientes con URL) -->
+  <article
+    class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden"
+  >
+    <div class="w-full overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead class="bg-surface-subtle border-b border-border-subtle">
+          <tr>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              ID
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Nombre Completo
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              NSS / CURP
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Teléfono
+            </th>
+            @if (showUrlColumns()) {
+              <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                Link CURP
+              </th>
+              <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                Link NSS
+              </th>
+            }
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap">
+              Liquidez Efectiva
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface text-center whitespace-nowrap">
+              Detalle
+            </th>
+          </tr>
+        </thead>
+
+        <tbody class="divide-y divide-border-subtle bg-surface">
+          @if (isLoading()) {
+            <tr>
+              <td
+                [attr.colspan]="columnCount()"
+                class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted"
+              >
+                Cargando registros...
+              </td>
+            </tr>
+          } @else if (records().length === 0) {
+            <tr>
+              <td
+                [attr.colspan]="columnCount()"
+                class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted"
+              >
+                No se encontraron registros con el filtro y búsqueda seleccionados.
+              </td>
+            </tr>
+          } @else {
+            @for (row of records(); track row.id) {
+              <tr
+                (click)="onRowClick(row, $event)"
+                [class]="
+                  showUrlColumns() && isRowHighlighted(row.id)
+                    ? 'bg-warning/15 border-l-4 border-warning cursor-pointer transition-colors duration-state-change ease-state-change'
+                    : selectedRecord()?.id === row.id
+                      ? 'bg-primary-container/35 cursor-pointer transition-colors duration-state-change ease-state-change'
+                      : 'hover:bg-surface-subtle cursor-pointer transition-colors duration-state-change ease-state-change'
+                "
+              >
+                <!-- ID -->
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums">
+                    {{ row.id }}
+                  </span>
+                </td>
+
+                <!-- Nombre Completo -->
+                <td class="px-gutter-sm py-gutter-sm align-top">
+                  <span class="font-body text-body-md text-on-surface">
+                    {{ getFullName(row) }}
+                  </span>
+                </td>
+
+                <!-- NSS / CURP (apilados) -->
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums">
+                      {{ row.nss }}
+                    </span>
+                    <span class="font-mono text-mono-sm text-text-secondary tabular-nums">
+                      {{ row.curp || '—' }}
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Teléfono (único editable en Pendientes con URL) -->
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  @if (row.phoneStatus === 'PENDIENTE_CON_URL' && showUrlColumns()) {
+                    <div class="flex flex-col gap-gutter-xs">
+                      <div class="inline-flex items-center gap-gutter-xs">
+                        <input
+                          type="text"
+                          placeholder="Pegar teléfono o S/D"
+                          [attr.aria-label]="'Teléfono para registro ' + row.id"
+                          [ngModel]="getPhoneDraft(row.id)"
+                          (ngModelChange)="onPhoneDraftChange(row.id, $event)"
+                          (focus)="onPhoneFocus(row.id)"
+                          (blur)="onPhoneBlur(row.id)"
+                          (keydown.enter)="savePhone(row)"
+                          [disabled]="isSavingPhone(row.id)"
+                          [class]="
+                            isRowHighlighted(row.id)
+                              ? 'w-40 bg-surface text-on-surface placeholder:text-placeholder border border-warning rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:ring-1 focus:ring-warning'
+                              : 'w-40 bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary'
+                          "
+                        />
+                        <button
+                          type="button"
+                          aria-label="Confirmar teléfono"
+                          [disabled]="isSavingPhone(row.id)"
+                          (click)="savePhone(row)"
+                          class="inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-60 transition-colors duration-state-change ease-state-change cursor-pointer"
+                        >
+                          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">
+                            check
+                          </span>
+                        </button>
+                      </div>
+                      @if (getRowError(row.id); as err) {
+                        <span class="font-body text-[11px] text-error-row-text">
+                          {{ err }}
+                        </span>
+                      }
+                    </div>
+                  } @else if (row.phoneStatus === 'CON_TELEFONO') {
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums">
+                      {{ row.telefono }}
+                    </span>
+                  } @else if (row.phoneStatus === 'SIN_TELEFONO_NI_URL') {
+                    <span class="font-body text-label-sm text-text-secondary">
+                      S/D
+                    </span>
+                  } @else {
+                    <span class="inline-flex items-center rounded bg-warning-surface text-warning-text border border-warning/40 px-gutter-xs py-0.5 font-body text-label-sm">
+                      Pendiente URL
+                    </span>
+                  }
+                </td>
+
+                <!-- Columnas extra solo en pestaña Pendientes con URL -->
+                @if (showUrlColumns()) {
+                  <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                    @if (row.linkCurp) {
+                      <a
+                        [href]="row.linkCurp"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change"
+                      >
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          open_in_new
+                        </span>
+                        <span>Abrir CURP</span>
+                      </a>
+                    } @else {
+                      <span
+                        aria-disabled="true"
+                        class="inline-flex items-center rounded border border-border-subtle/70 bg-surface-subtle text-text-secondary px-gutter-sm py-gutter-xs font-body text-label-sm"
+                      >
+                        S/D
+                      </span>
+                    }
+                  </td>
+
+                  <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                    @if (row.linkNss) {
+                      <a
+                        [href]="row.linkNss"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change"
+                      >
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          open_in_new
+                        </span>
+                        <span>Abrir NSS</span>
+                      </a>
+                    } @else {
+                      <span
+                        aria-disabled="true"
+                        class="inline-flex items-center rounded border border-border-subtle/70 bg-surface-subtle text-text-secondary px-gutter-sm py-gutter-xs font-body text-label-sm"
+                      >
+                        S/D
+                      </span>
+                    }
+                  </td>
+                }
+
+                <!-- Liquidez Efectiva -->
+                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums">
+                    {{ formatCurrency(row.liquidezEfectiva) }}
+                  </span>
+                </td>
+
+                <!-- Detalle -->
+                <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
+                  <button
+                    type="button"
+                    (click)="openDetail(row)"
+                    [class]="
+                      selectedRecord()?.id === row.id
+                        ? 'inline-flex items-center gap-gutter-xs rounded border border-primary bg-surface text-primary px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer'
+                        : 'inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer'
+                    "
+                  >
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                      {{ selectedRecord()?.id === row.id ? 'visibility' : 'chevron_right' }}
+                    </span>
+                    <span>{{ selectedRecord()?.id === row.id ? 'Abierto' : 'Ver' }}</span>
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pie de paginación -->
+    @if (pagination(); as meta) {
+      <footer
+        class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-t border-border-subtle bg-surface"
+      >
+        <span class="font-body text-label-sm text-on-surface-muted tabular-nums">
+          {{ paginationSummary() }}
+        </span>
+
+        <nav aria-label="Paginación de registros" class="inline-flex items-center gap-gutter-xs">
+          <button
+            type="button"
+            aria-label="Página anterior"
+            [disabled]="!meta.hasPrevPage || isLoading()"
+            (click)="goToPage(meta.page - 1)"
+            class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+              chevron_left
+            </span>
+          </button>
+
+          @for (pageNum of visiblePages(); track pageNum) {
+            <button
+              type="button"
+              [attr.aria-label]="'Página ' + pageNum"
+              [attr.aria-current]="pageNum === meta.page ? 'page' : null"
+              [disabled]="isLoading()"
+              (click)="goToPage(pageNum)"
+              [class]="
+                pageNum === meta.page
+                  ? 'inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary font-body text-label-sm tabular-nums cursor-pointer'
+                  : 'inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-label-sm tabular-nums transition-colors duration-state-change ease-state-change cursor-pointer'
+              "
+            >
+              {{ pageNum }}
+            </button>
+          }
+
+          <button
+            type="button"
+            aria-label="Página siguiente"
+            [disabled]="!meta.hasNextPage || isLoading()"
+            (click)="goToPage(meta.page + 1)"
+            class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+              chevron_right
+            </span>
+          </button>
+        </nav>
+      </footer>
+    }
+  </article>
+
+  <!-- Panel lateral deslizante desde la derecha -->
+  @if (selectedRecord(); as detail) {
+    <div
+      class="fixed inset-0 z-40 bg-black/20"
+      aria-hidden="true"
+      (click)="closeDetail()"
+    ></div>
+
+    <aside
+      aria-label="Detalle del afiliado"
+      class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-[540px] bg-surface border-l border-border-subtle shadow-xl flex flex-col"
+    >
+      <header
+        class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface"
+      >
+        <div class="flex flex-col gap-gutter-xs min-w-0">
+          <h2 class="font-body text-title-sm text-on-surface truncate">
+            {{ getFullName(detail) }}
+          </h2>
+          <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+            ID {{ detail.id }} · NSS {{ detail.nss }}
+          </span>
+        </div>
+        <button
+          type="button"
+          aria-label="Cerrar panel lateral"
+          (click)="closeDetail()"
+          class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle cursor-pointer shrink-0"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+            close
+          </span>
+        </button>
+      </header>
+
+      <div class="flex-1 overflow-y-auto p-gutter-lg flex flex-col gap-gutter-lg">
+        <!-- Bloque 1: Datos personales y contacto -->
+        <section aria-labelledby="personal-info-heading" class="flex flex-col gap-gutter-sm">
+          <h3
+            id="personal-info-heading"
+            class="font-body text-label-lg text-on-surface border-b border-border-subtle pb-gutter-xs"
+          >
+            Datos personales y contacto
+          </h3>
+          <dl
+            class="grid grid-cols-2 gap-gutter-md bg-surface-subtle border border-border-subtle rounded p-gutter-md"
+          >
+            <div class="flex flex-col gap-gutter-xs">
+              <dt class="font-body text-label-sm text-on-surface-muted">Sexo</dt>
+              <dd class="font-body text-body-md text-on-surface">
+                {{ detail.sexo || '—' }}
+              </dd>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <dt class="font-body text-label-sm text-on-surface-muted">Teléfono</dt>
+              <dd class="font-mono text-mono-sm text-on-surface tabular-nums">
+                {{ detail.telefono || '—' }}
+              </dd>
+            </div>
+            <div class="col-span-2 flex flex-col gap-gutter-xs">
+              <dt class="font-body text-label-sm text-on-surface-muted">
+                Correo electrónico
+              </dt>
+              <dd class="font-body text-body-md text-on-surface break-words">
+                {{ detail.correo || '—' }}
+              </dd>
+            </div>
+            <div class="col-span-2 flex flex-col gap-gutter-xs">
+              <dt class="font-body text-label-sm text-on-surface-muted">
+                Dirección completa
+              </dt>
+              <dd class="font-body text-body-md text-on-surface">
+                {{ getFullAddress(detail) }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- Bloque 2: Sub-tabla vertical de Préstamos -->
+        <section aria-labelledby="loans-heading" class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-xs">
+            <h3 id="loans-heading" class="font-body text-label-lg text-on-surface">
+              Préstamos
+            </h3>
+            <span class="font-body text-label-sm text-primary tabular-nums">
+              Total: {{ detail.loanCount }}
+              {{ detail.loanCount === 1 ? 'préstamo' : 'préstamos' }}
+            </span>
+          </div>
+
+          @if (detail.loans.length === 0) {
+            <div
+              class="bg-surface-subtle border border-border-subtle rounded p-gutter-md text-center font-body text-label-sm text-on-surface-muted"
+            >
+              Este afiliado no registra préstamos activos.
+            </div>
+          } @else {
+            <div class="w-full overflow-x-auto border border-border-subtle rounded bg-surface">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-subtle border-b border-border-subtle">
+                  <tr>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      #
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      Financiera
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      Fecha Alta
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      Importe préstamo
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      Desc. mensual
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      Saldo pte.
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                  @for (loan of detail.loans; track loan.id; let idx = $index) {
+                    <tr>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums">
+                        {{ idx + 1 }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface">
+                        {{ loan.financiera }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                        {{ loan.fechaAlta | date: 'dd/MM/yyyy' : 'UTC' }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                        {{ formatCurrency(loan.importePrestamo) }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                        {{ formatCurrency(loan.descuentoMensual) }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                        {{ formatCurrency(loan.saldoPendiente) }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    </aside>
+  }
+</section>

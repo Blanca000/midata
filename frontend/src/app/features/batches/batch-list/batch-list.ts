@@ -1,0 +1,90 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
+import { BatchSummary } from '../../../core/models/batch.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { BatchService } from '../../../core/services/batch.service';
+import { BrandMark } from '../../../shared/components/brand-mark/brand-mark';
+
+@Component({
+  selector: 'app-batch-list',
+  imports: [FormsModule, DatePipe, BrandMark],
+  templateUrl: './batch-list.html',
+})
+export class BatchList implements OnInit {
+  private readonly batchService = inject(BatchService);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly batches = signal<BatchSummary[]>([]);
+  readonly searchQuery = signal('');
+  readonly isLoading = signal(true);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly filteredBatches = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    const list = this.batches();
+    if (!query) {
+      return list;
+    }
+    return list.filter(
+      (item) =>
+        item.name.toLowerCase().includes(query) ||
+        item.fileName.toLowerCase().includes(query) ||
+        this.getStatusLabel(item).toLowerCase().includes(query)
+    );
+  });
+
+  readonly countLabel = computed(() => {
+    const count = this.filteredBatches().length;
+    return `${count} ${count === 1 ? 'base de datos en progreso' : 'bases de datos en progreso'}`;
+  });
+
+  ngOnInit(): void {
+    this.loadBatches();
+  }
+
+  loadBatches(): void {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    this.batchService
+      .listBatches()
+      .pipe(finalize(() => this.isLoading.set(false)))
+      .subscribe({
+        next: (data) => {
+          this.batches.set(data);
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse && err.status === 0) {
+            this.errorMessage.set(
+              'No se pudo conectar con el backend para cargar las bases de datos.'
+            );
+            return;
+          }
+          this.errorMessage.set(
+            'Ocurrió un error al obtener las bases de datos.'
+          );
+        },
+      });
+  }
+
+  getStatusLabel(batch: BatchSummary): string {
+    return batch.pendingPhones > 0 ? 'Pendiente teléfonos' : 'En captura';
+  }
+
+  continueBatch(batchId: number): void {
+    void this.router.navigate(['/batches', batchId, 'datos-afiliado']);
+  }
+
+  onNewBatch(): void {
+    void this.router.navigate(['/batches/new']);
+  }
+
+  logout(): void {
+    this.authService.logout(true);
+  }
+}

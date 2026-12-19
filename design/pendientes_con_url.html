@@ -1,0 +1,646 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ver Datos — Portal Financiero</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#184BA1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#064298',
+        'primary-active': '#002D6E',
+        'primary-container': '#EDF0FF',
+        'on-primary-container': '#001944',
+        'background': '#EEEEEE',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-subtle': '#F7F7F7',
+        'on-surface-muted': '#555F6F',
+        'border-subtle': '#C6C6C6',
+        'placeholder': '#8D8D8D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-row-surface': '#F3CBC8',
+        'error-row-accent': '#B54223',
+        'error-row-text': '#8C2D14',
+        'warning': '#A96721',
+        'warning-surface': '#F9ECDF',
+        'warning-text': '#7C450A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'title-sm': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Cabecera fija blanca -->
+    <header class="sticky top-0 z-30 w-full bg-surface border-b border-border-subtle">
+      <div class="w-full max-w-[1280px] mx-auto px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">account_balance</span>
+          <span class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Portal Financiero</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" aria-pressed="true" class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary border border-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Ver datos</span>
+          </button>
+
+          <!-- Botón Exportar a Excel en la cabecera -->
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+            <span class="font-body text-label-md" data-design-text-token="label-md">Exportar a Excel</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center justify-center bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
+            <span class="font-body text-label-md" data-design-text-token="label-md">Cerrar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra superior fija de controles -->
+      <div class="w-full border-t border-border-subtle/70 bg-surface">
+        <div class="w-full max-w-[1280px] mx-auto px-page-margin py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+          <!-- Buscador rápido -->
+          <div class="relative flex items-center w-full max-w-xs">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-gutter-sm pointer-events-none" aria-hidden="true">search</span>
+            <input id="quick-search" type="search" placeholder="Buscar por Nombre, NSS, CURP o ID" aria-label="Buscador rápido" class="w-full bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded pl-9 pr-gutter-sm py-gutter-xs min-h-9 font-body text-label-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+          </div>
+
+          <!-- Filtros rápidos de Teléfono tipo pestaña con contadores -->
+          <div role="tablist" aria-label="Filtros de teléfono" class="flex flex-wrap items-center gap-gutter-xs">
+            <button type="button" role="tab" aria-selected="false" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle border border-border-subtle font-body text-label-sm cursor-pointer">
+              <span data-design-text-token="label-sm">Todos</span>
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">(64)</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle border border-border-subtle font-body text-label-sm cursor-pointer">
+              <span data-design-text-token="label-sm">Sin teléfono (Todos)</span>
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">(18)</span>
+            </button>
+            <button type="button" role="tab" aria-selected="true" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-primary-container text-on-primary-container border border-primary/30 font-body text-label-sm cursor-pointer">
+              <span data-design-text-token="label-sm">Pendientes con URL</span>
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">(8)</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle border border-border-subtle font-body text-label-sm cursor-pointer">
+              <span data-design-text-token="label-sm">Sin teléfono ni URL</span>
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">(10)</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle border border-border-subtle font-body text-label-sm cursor-pointer">
+              <span data-design-text-token="label-sm">Con teléfono</span>
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">(46)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Cuerpo con tabla compacta de 6 columnas -->
+    <main class="flex-1 w-full max-w-[1280px] mx-auto px-page-margin py-gutter-lg relative">
+      <!-- COMPONENT: card-elevated -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden">
+        <div class="w-full overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-subtle border-b border-border-subtle">
+              <tr>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">ID / Prest.</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">Nombre Completo</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">NSS / CURP</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">Teléfono</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">Link NSS</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                  <span data-design-text-token="label-md">Link CURP</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap">
+                  <span data-design-text-token="label-md">Liquidez Efectiva</span>
+                </th>
+                <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface text-center whitespace-nowrap">
+                  <span data-design-text-token="label-md">Detalle</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle bg-surface">
+              <!-- Fila 1: Seleccionada en panel lateral -->
+              <tr class="bg-primary-container/35">
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">001</span>
+                    <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">4 prést.</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top">
+                  <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Carlos Eduardo Martínez Vázquez</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">33019482716</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">MAVC781105HJCBRN02</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="inline-flex items-center gap-gutter-xs">
+                    <input type="tel" placeholder="Pegar teléfono..." aria-label="Pegar teléfono para registro 001" class="w-36 bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                    <button type="button" aria-label="Confirmar teléfono" class="inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+                    </button>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar NSS</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar CURP</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">$14,850.00</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-primary bg-surface text-primary px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
+                    <span data-design-text-token="label-sm">Abierto</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Fila 2 -->
+              <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">002</span>
+                    <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">2 prést.</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top">
+                  <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Ana Sofía Rodríguez Hernández</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">15897430218</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">ROHA910722MNLGZN04</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="inline-flex items-center gap-gutter-xs">
+                    <input type="tel" placeholder="Pegar teléfono..." aria-label="Pegar teléfono para registro 002" class="w-36 bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                    <button type="button" aria-label="Confirmar teléfono" class="inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+                    </button>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar NSS</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar CURP</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">$9,420.50</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_right</span>
+                    <span data-design-text-token="label-sm">Ver</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Fila 3: Resaltada en tono cálido (#F9ECDF) -->
+              <tr class="bg-warning-surface border-l-4 border-warning">
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-warning-text tabular-nums" data-design-text-token="mono-sm">003</span>
+                    <span class="font-body text-label-sm text-warning-text tabular-nums" data-design-text-token="label-sm">3 prést.</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top">
+                  <span class="font-body text-body-md text-warning-text" data-design-text-token="body-md">Luis Alberto González Mendoza</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-warning-text tabular-nums" data-design-text-token="mono-sm">42987612345</span>
+                    <span class="font-mono text-mono-sm text-warning-text tabular-nums" data-design-text-token="mono-sm">GOML850314HDFRRL09</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="inline-flex items-center gap-gutter-xs">
+                    <input type="tel" placeholder="Pegar teléfono..." aria-label="Pegar teléfono para registro 003" class="w-36 bg-surface text-on-surface placeholder:text-placeholder border border-warning rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:ring-1 focus:ring-warning">
+                    <button type="button" aria-label="Confirmar teléfono" class="inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+                    </button>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-warning bg-surface text-warning-text hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar NSS</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-warning bg-surface text-warning-text hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar CURP</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-warning-text tabular-nums" data-design-text-token="mono-sm">$11,200.00</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-warning bg-surface text-warning-text hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_right</span>
+                    <span data-design-text-token="label-sm">Ver</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Fila 4 -->
+              <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">004</span>
+                    <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">1 prést.</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top">
+                  <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">María Fernanda López Pérez</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">71928374650</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">LOPE880219MDFRRS07</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="inline-flex items-center gap-gutter-xs">
+                    <input type="tel" placeholder="Pegar teléfono..." aria-label="Pegar teléfono para registro 004" class="w-36 bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                    <button type="button" aria-label="Confirmar teléfono" class="inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+                    </button>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar NSS</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar CURP</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">$6,340.00</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_right</span>
+                    <span data-design-text-token="label-sm">Ver</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Fila 5 -->
+              <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">005</span>
+                    <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">2 prést.</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top">
+                  <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Alejandro Sánchez García</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">54829103847</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">SAGA930930HGTLRN01</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="inline-flex items-center gap-gutter-xs">
+                    <input type="tel" placeholder="Pegar teléfono..." aria-label="Pegar teléfono para registro 005" class="w-36 bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                    <button type="button" aria-label="Confirmar teléfono" class="inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+                    </button>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar NSS</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar CURP</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">$18,120.75</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_right</span>
+                    <span data-design-text-token="label-sm">Ver</span>
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Fila 6 -->
+              <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">006</span>
+                    <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">3 prést.</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top">
+                  <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Gabriela Ramírez Torres</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="flex flex-col">
+                    <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">62019485732</span>
+                    <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">RATG820412MVERRN05</span>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <div class="inline-flex items-center gap-gutter-xs">
+                    <input type="tel" placeholder="Pegar teléfono..." aria-label="Pegar teléfono para registro 006" class="w-36 bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+                    <button type="button" aria-label="Confirmar teléfono" class="inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change ease-state-change cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+                    </button>
+                  </div>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar NSS</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                    <span data-design-text-token="label-sm">Copiar CURP</span>
+                  </button>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">$7,980.00</span>
+                </td>
+                <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">chevron_right</span>
+                    <span data-design-text-token="label-sm">Ver</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Panel lateral deslizante abierto sobre la tabla -->
+      <aside aria-label="Detalle del afiliado" class="fixed top-28 right-0 bottom-0 z-40 w-full max-w-[520px] bg-surface border-l border-border-subtle shadow-xl flex flex-col">
+        <header class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-body text-title-sm text-on-surface" data-design-text-token="title-sm">Carlos Eduardo Martínez Vázquez</h2>
+            <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums" data-design-text-token="mono-sm">ID 001 · NSS 33019482716</span>
+          </div>
+          <button type="button" aria-label="Cerrar panel lateral" class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-gutter-lg flex flex-col gap-gutter-lg">
+          <!-- Bloque 1: Datos personales y contacto -->
+          <section aria-labelledby="personal-info-heading" class="flex flex-col gap-gutter-sm">
+            <h3 id="personal-info-heading" class="font-body text-label-lg text-on-surface border-b border-border-subtle pb-gutter-xs" data-design-text-token="label-lg">Datos personales y contacto</h3>
+            <dl class="grid grid-cols-2 gap-gutter-md bg-surface-subtle border border-border-subtle rounded p-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <dt class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Sexo</dt>
+                <dd class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Masculino</dd>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <dt class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Teléfono</dt>
+                <dd class="font-mono text-mono-sm text-on-surface tabular-nums" data-design-text-token="mono-sm">55 4123 8890</dd>
+              </div>
+              <div class="col-span-2 flex flex-col gap-gutter-xs">
+                <dt class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Correo</dt>
+                <dd class="font-body text-body-md text-on-surface" data-design-text-token="body-md">carlos.martinez@correo.mx</dd>
+              </div>
+              <div class="col-span-2 flex flex-col gap-gutter-xs">
+                <dt class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Dirección completa</dt>
+                <dd class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Av. Insurgentes Sur 1420, Col. Del Valle, Benito Juárez, C.P. 03100, CDMX</dd>
+              </div>
+            </dl>
+          </section>
+
+          <!-- Bloque 2: Sub-tabla de Préstamos -->
+          <section aria-labelledby="loans-heading" class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-xs">
+              <h3 id="loans-heading" class="font-body text-label-lg text-on-surface" data-design-text-token="label-lg">Préstamos</h3>
+              <span class="font-body text-label-sm text-primary tabular-nums" data-design-text-token="label-sm">Total: 4 préstamos</span>
+            </div>
+
+            <div class="w-full overflow-x-auto border border-border-subtle rounded bg-surface">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-subtle border-b border-border-subtle">
+                  <tr>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      <span data-design-text-token="label-sm">#</span>
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Financiera</span>
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Fecha Alta</span>
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Importe préstamo</span>
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Desc. mensual</span>
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Saldo pte.</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                  <tr>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums">
+                      <span data-design-text-token="mono-sm">1</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Financiera Atlas</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">14/03/2025</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$45,000.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$1,875.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$22,500.00</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums">
+                      <span data-design-text-token="mono-sm">2</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Crédito Nómina MX</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">02/08/2025</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$28,000.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$1,120.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$17,920.00</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums">
+                      <span data-design-text-token="mono-sm">3</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Impulso Capital</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">19/01/2026</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$18,500.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$925.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$14,800.00</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums">
+                      <span data-design-text-token="mono-sm">4</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      <span data-design-text-token="label-sm">Banca Solidaria</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">10/06/2026</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$12,000.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$600.00</span>
+                    </td>
+                    <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                      <span data-design-text-token="mono-sm">$10,200.00</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+  </div>
+
+
+</body></html>

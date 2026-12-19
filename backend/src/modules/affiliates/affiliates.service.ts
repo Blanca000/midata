@@ -1,0 +1,461 @@
+import ExcelJS from 'exceljs';
+import { PhoneStatus, Prisma } from '@prisma/client';
+import { prisma } from '../../config/prisma';
+import { HttpError } from '../../middlewares/error.middleware';
+import { buildAffiliateLinks } from './url-builder';
+import { RecordsFilter } from './affiliates.schema';
+
+export interface BatchPhoneCounts {
+  todos: number;
+  sin_telefono_todos: number;
+  pendientes_url: number;
+  sin_telefono_url: number;
+  con_telefono: number;
+}
+
+function toNullableNumber(value: Prisma.Decimal | null): number | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return Number(value);
+}
+
+function formatDateDdMmYyyy(date: Date): string {
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const year = date.getUTCFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+export async function getBatchPhoneCounts(
+  batchId: number
+): Promise<BatchPhoneCounts> {
+  const [todos, pendientesUrl, sinTelefonoUrl, conTelefono] = await Promise.all([
+    prisma.affiliate.count({ where: { batchId } }),
+    prisma.affiliate.count({
+      where: { batchId, phoneStatus: PhoneStatus.PENDIENTE_CON_URL },
+    }),
+    prisma.affiliate.count({
+      where: { batchId, phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL },
+    }),
+    prisma.affiliate.count({
+      where: { batchId, phoneStatus: PhoneStatus.CON_TELEFONO },
+    }),
+  ]);
+
+  return {
+    todos,
+    sin_telefono_todos: pendientesUrl + sinTelefonoUrl,
+    pendientes_url: pendientesUrl,
+    sin_telefono_url: sinTelefonoUrl,
+    con_telefono: conTelefono,
+  };
+}
+
+function buildFilterWhere(
+  batchId: number,
+  filter: RecordsFilter,
+  search: string
+): Prisma.AffiliateWhereInput {
+  const where: Prisma.AffiliateWhereInput = { batchId };
+
+  if (filter === 'sin_telefono_todos') {
+    where.phoneStatus = {
+      in: [PhoneStatus.PENDIENTE_CON_URL, PhoneStatus.SIN_TELEFONO_NI_URL],
+    };
+  } else if (filter === 'pendientes_url') {
+    where.phoneStatus = PhoneStatus.PENDIENTE_CON_URL;
+  } else if (filter === 'sin_telefono_url') {
+    where.phoneStatus = PhoneStatus.SIN_TELEFONO_NI_URL;
+  } else if (filter === 'con_telefono') {
+    where.phoneStatus = PhoneStatus.CON_TELEFONO;
+  }
+
+  const trimmed = search.trim();
+  if (trimmed) {
+    const orConditions: Prisma.AffiliateWhereInput[] = [
+      { nss: { contains: trimmed, mode: 'insensitive' } },
+      { curp: { contains: trimmed, mode: 'insensitive' } },
+      { nombre: { contains: trimmed, mode: 'insensitive' } },
+      { apellidoPaterno: { contains: trimmed, mode: 'insensitive' } },
+      { apellidoMaterno: { contains: trimmed, mode: 'insensitive' } },
+    ];
+
+    const numericId = Number(trimmed);
+    if (Number.isInteger(numericId) && numericId > 0) {
+      orConditions.push({ id: numericId });
+    }
+
+    // Permitir buscar por palabras del nombre completo (ej. "RUBIO JUAN")
+    const tokens = trimmed.split(/\s+/).filter(Boolean);
+    if (tokens.length > 1) {
+      orConditions.push({
+        AND: tokens.map((token) => ({
+          OR: [
+            { nombre: { contains: token, mode: 'insensitive' } },
+            { apellidoPaterno: { contains: token, mode: 'insensitive' } },
+            { apellidoMaterno: { contains: token, mode: 'insensitive' } },
+          ],
+        })),
+      });
+    }
+
+    where.OR = orConditions;
+  }
+
+  return where;
+}
+
+function serializeAffiliateRecord(
+  row: Prisma.AffiliateGetPayload<{ include: { loans: true } }>
+) {
+  const links = buildAffiliateLinks(row, 'afiliado');
+
+  return {
+    id: row.id,
+    batchId: row.batchId,
+    nss: row.nss,
+    curp: row.curp,
+    apellidoPaterno: row.apellidoPaterno,
+    apellidoMaterno: row.apellidoMaterno,
+    nombre: row.nombre,
+    sexo: row.sexo,
+    delegacion: row.delegacion,
+    subdelegacion: row.subdelegacion,
+    umfControl: row.umfControl,
+    direccion: row.direccion,
+    colonia: row.colonia,
+    cp: row.cp,
+    municipio: row.municipio,
+    entidad: row.entidad,
+    correo: row.correo,
+    telefono: row.telefono,
+    phoneStatus: row.phoneStatus,
+    tipoPension: row.tipoPension,
+    solicitudCount: row.solicitudCount,
+    liquidezEfectiva: toNullableNumber(row.liquidezEfectiva),
+    percepcionesActuales: toNullableNumber(row.percepcionesActuales),
+    capacidadActualPct: toNullableNumber(row.capacidadActualPct),
+    afiliadoStatus: row.afiliadoStatus,
+    solicitanteStatus: row.solicitanteStatus,
+    conceptoStatus: row.conceptoStatus,
+    linkNss: links.linkNss,
+    linkCurp: links.linkCurp,
+    loanCount: row.loans.length,
+    loans: row.loans.map((loan) => ({
+      id: loan.id,
+      financiera: loan.financiera,
+      contrato: loan.contrato,
+      estado: loan.estado,
+      fechaAlta: loan.fechaAlta.toISOString(),
+      importePrestamo: Number(loan.importePrestamo),
+      descuentoMensual: Number(loan.descuentoMensual),
+      saldoPendiente: Number(loan.saldoPendiente),
+    })),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function listBatchRecords(params: {
+  batchId: number;
+  search: string;
+  filter: RecordsFilter;
+  page: number;
+  limit: number;
+}) {
+  const batch = await prisma.databaseBatch.findUnique({
+    where: { id: params.batchId },
+    select: { id: true },
+  });
+
+  if (!batch) {
+    throw new HttpError(404, 'Base de datos no encontrada.');
+  }
+
+  const where = buildFilterWhere(params.batchId, params.filter, params.search);
+  const skip = (params.page - 1) * params.limit;
+
+  const [rows, totalItems, counts] = await Promise.all([
+    prisma.affiliate.findMany({
+      where,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take: params.limit,
+      include: {
+        loans: {
+          orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
+        },
+      },
+    }),
+    prisma.affiliate.count({ where }),
+    getBatchPhoneCounts(params.batchId),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / params.limit));
+
+  return {
+    items: rows.map(serializeAffiliateRecord),
+    counts,
+    pagination: {
+      page: params.page,
+      limit: params.limit,
+      totalItems,
+      totalPages,
+      hasNextPage: params.page < totalPages,
+      hasPrevPage: params.page > 1,
+    },
+  };
+}
+
+export async function getAffiliateDetailById(affiliateId: number) {
+  const row = await prisma.affiliate.findUnique({
+    where: { id: affiliateId },
+    include: {
+      loans: {
+        orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
+      },
+    },
+  });
+
+  if (!row) {
+    throw new HttpError(404, 'Afiliado no encontrado.');
+  }
+
+  return serializeAffiliateRecord(row);
+}
+
+export async function updateAffiliatePhone(
+  affiliateId: number,
+  rawPhone: string
+) {
+  const existing = await prisma.affiliate.findUnique({
+    where: { id: affiliateId },
+    select: { id: true, batchId: true },
+  });
+
+  if (!existing) {
+    throw new HttpError(404, 'Afiliado no encontrado.');
+  }
+
+  const trimmed = rawPhone.trim();
+  const isSinDatos = trimmed.toUpperCase() === 'S/D';
+
+  const updated = await prisma.affiliate.update({
+    where: { id: affiliateId },
+    data: {
+      telefono: isSinDatos ? 'S/D' : trimmed,
+      phoneStatus: isSinDatos
+        ? PhoneStatus.SIN_TELEFONO_NI_URL
+        : PhoneStatus.CON_TELEFONO,
+    },
+    include: {
+      loans: {
+        orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
+      },
+    },
+  });
+
+  const counts = await getBatchPhoneCounts(existing.batchId);
+
+  return {
+    affiliate: serializeAffiliateRecord(updated),
+    counts,
+  };
+}
+
+function sanitizeFileName(name: string): string {
+  const cleaned = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned || 'exportacion';
+}
+
+export async function exportBatchToExcel(batchId: number): Promise<{
+  buffer: Buffer;
+  fileName: string;
+}> {
+  const batch = await prisma.databaseBatch.findUnique({
+    where: { id: batchId },
+    select: { id: true, name: true },
+  });
+
+  if (!batch) {
+    throw new HttpError(404, 'Base de datos no encontrada.');
+  }
+
+  const affiliates = await prisma.affiliate.findMany({
+    where: { batchId },
+    orderBy: [{ id: 'asc' }],
+    include: {
+      loans: {
+        orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
+      },
+    },
+  });
+
+  const maxLoans = affiliates.reduce(
+    (max, affiliate) => Math.max(max, affiliate.loans.length),
+    0
+  );
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Portal Financiero MiData';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Afiliados', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+
+  const headers: string[] = [
+    'ID',
+    'Pensión',
+    'Prest.',
+    'NSS',
+    'CURP',
+    'Apellido Paterno',
+    'Apellido Materno',
+    'Nombre(s)',
+    'Sexo',
+    'Dirección',
+    'Colonia',
+    'C.P.',
+    'Delegación o Municipio',
+    'Estado',
+    'Teléfono',
+    'Correo electrónico',
+    'Liquidez Efectiva',
+    'Percepciones Actuales',
+    'Capacidad Actual [%]',
+  ];
+
+  for (let i = 1; i <= maxLoans; i++) {
+    headers.push(
+      `PRÉSTAMO ${i} - Financiera`,
+      `PRÉSTAMO ${i} - Fecha alta`,
+      `PRÉSTAMO ${i} - Importe préstamo`,
+      `PRÉSTAMO ${i} - Desc. mensual`,
+      `PRÉSTAMO ${i} - Saldo pte.`
+    );
+  }
+
+  const headerRow = sheet.addRow(headers);
+  headerRow.height = 24;
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF184BA1' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF0F3575' } },
+      bottom: { style: 'thin', color: { argb: 'FF0F3575' } },
+      left: { style: 'thin', color: { argb: 'FF0F3575' } },
+      right: { style: 'thin', color: { argb: 'FF0F3575' } },
+    };
+  });
+
+  const CURRENCY_FMT = '$ #,##0.00';
+  const PERCENT_FMT = '0.00%';
+
+  for (const affiliate of affiliates) {
+    const liquidez = toNullableNumber(affiliate.liquidezEfectiva);
+    const percepciones = toNullableNumber(affiliate.percepcionesActuales);
+    const capacidad = toNullableNumber(affiliate.capacidadActualPct);
+
+    const rowValues: Array<string | number | null> = [
+      affiliate.id,
+      affiliate.tipoPension ?? '',
+      affiliate.loans.length,
+      affiliate.nss,
+      affiliate.curp ?? '',
+      affiliate.apellidoPaterno ?? '',
+      affiliate.apellidoMaterno ?? '',
+      affiliate.nombre ?? '',
+      affiliate.sexo ?? '',
+      affiliate.direccion ?? '',
+      affiliate.colonia ?? '',
+      affiliate.cp ?? '',
+      affiliate.municipio ?? '',
+      affiliate.entidad ?? '',
+      affiliate.telefono ?? '',
+      affiliate.correo ?? '',
+      liquidez,
+      percepciones,
+      capacidad !== null ? Number((capacidad / 100).toFixed(4)) : null,
+    ];
+
+    for (let i = 0; i < maxLoans; i++) {
+      const loan = affiliate.loans[i];
+      if (loan) {
+        rowValues.push(
+          loan.financiera,
+          formatDateDdMmYyyy(loan.fechaAlta),
+          Number(loan.importePrestamo),
+          Number(loan.descuentoMensual),
+          Number(loan.saldoPendiente)
+        );
+      } else {
+        rowValues.push('', '', null, null, null);
+      }
+    }
+
+    const row = sheet.addRow(rowValues);
+    // Formato moneda/porcentaje para columnas fijas 17, 18, 19
+    if (liquidez !== null) {
+      row.getCell(17).numFmt = CURRENCY_FMT;
+    }
+    if (percepciones !== null) {
+      row.getCell(18).numFmt = CURRENCY_FMT;
+    }
+    if (capacidad !== null) {
+      row.getCell(19).numFmt = PERCENT_FMT;
+    }
+
+    // Formato moneda para columnas dinámicas de préstamos
+    for (let i = 0; i < maxLoans; i++) {
+      const baseCol = 20 + i * 5;
+      const loan = affiliate.loans[i];
+      if (loan) {
+        row.getCell(baseCol + 2).numFmt = CURRENCY_FMT;
+        row.getCell(baseCol + 3).numFmt = CURRENCY_FMT;
+        row.getCell(baseCol + 4).numFmt = CURRENCY_FMT;
+      }
+    }
+
+    // Preservar NSS y C.P. como texto
+    row.getCell(4).numFmt = '@';
+    row.getCell(12).numFmt = '@';
+  }
+
+  // Ajustar ancho de columnas automáticamente
+  sheet.columns.forEach((column, idx) => {
+    const headerLength = headers[idx]?.length ?? 12;
+    let maxLen = Math.min(Math.max(headerLength + 2, 10), 42);
+    if (idx === 0 || idx === 2) {
+      maxLen = 8;
+    } else if (idx === 3) {
+      maxLen = 14;
+    } else if (idx === 4) {
+      maxLen = 22;
+    } else if (idx === 9) {
+      maxLen = 30;
+    } else if (idx >= 16 && idx <= 18) {
+      maxLen = 20;
+    } else if (idx >= 19) {
+      const offset = (idx - 19) % 5;
+      maxLen = offset === 0 ? 30 : offset === 1 ? 14 : 18;
+    }
+    column.width = maxLen;
+  });
+
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const fileName = `${sanitizeFileName(batch.name)}_export.xlsx`;
+
+  return { buffer, fileName };
+}

@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PhoneStatus {
+  CON_TELEFONO
+  PENDIENTE_CON_URL
+  SIN_TELEFONO_NI_URL
+}
+
+enum RecordStatus {
+  PENDIENTE
+  PROCESADO
+  SIN_DATOS
+}
+
+model User {
+  id           Int             @id @default(autoincrement())
+  username     String          @unique
+  passwordHash String
+  createdAt    DateTime        @default(now())
+  batches      DatabaseBatch[]
+}
+
+model DatabaseBatch {
+  id           Int         @id @default(autoincrement())
+  name         String
+  fileName     String
+  totalRecords Int         @default(0)
+  createdById  Int
+  createdBy    User        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  affiliates   Affiliate[]
+
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model Affiliate {
+  id                      Int          @id @default(autoincrement())
+  batchId                 Int
+  batch                   DatabaseBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  nss                     String       @db.Char(11)
+  curp                    String?
+  apellidoPaterno         String?
+  apellidoMaterno         String?
+  nombre                  String?
+  sexo                    String?
+  delegacion              String?
+  subdelegacion           String?
+  umfControl              String?
+  direccion               String?
+  colonia                 String?
+  cp                      String?
+  municipio               String?
+  entidad                 String?
+  correo                  String?
+  telefono                String?
+  phoneStatus             PhoneStatus  @default(SIN_TELEFONO_NI_URL)
+  tipoPension             String?
+  solicitudCount          Int          @default(0)
+  firstIdSolicitud        String?
+  latestIdPago            String?
+  latestIdPeriodo         String?
+  latestIdGrupoFamiliar   String?
+  liquidezEfectiva        Decimal?     @db.Decimal(14, 2)
+  percepcionesActuales    Decimal?     @db.Decimal(14, 2)
+  capacidadActualPct      Decimal?     @db.Decimal(6, 2)
+  rawDatosAfiliado        String?      @db.Text
+  rawDatosAfiliadoHash    String?
+  rawDatosSolicitante     String?      @db.Text
+  rawDatosSolicitanteHash String?
+  rawDetalleConcepto      String?      @db.Text
+  rawDetalleConceptoHash  String?
+  afiliadoStatus          RecordStatus @default(PENDIENTE)
+  solicitanteStatus       RecordStatus @default(PENDIENTE)
+  conceptoStatus          RecordStatus @default(PENDIENTE)
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+  loans                   Loan[]
+
+  @@unique([batchId, nss])
+  @@index([batchId])
+  @@index([nss])
+  @@index([phoneStatus])
+}
+
+model Loan {
+  id               Int       @id @default(autoincrement())
+  affiliateId      Int
+  affiliate        Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  financiera       String
+  contrato         String
+  estado           String
+  fechaAlta        DateTime
+  importePrestamo  Decimal   @db.Decimal(14, 2)
+  descuentoMensual Decimal   @db.Decimal(14, 2)
+  saldoPendiente   Decimal   @db.Decimal(14, 2)
+
+  @@index([affiliateId])
+}

@@ -1,0 +1,181 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciar sesión — Portal Financiero</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#184BA1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#064298',
+        'primary-active': '#002D6E',
+        'primary-container': '#EDF0FF',
+        'on-primary-container': '#001944',
+        'background': '#EEEEEE',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-subtle': '#F7F7F7',
+        'on-surface-muted': '#555F6F',
+        'border-subtle': '#C6C6C6',
+        'placeholder': '#8D8D8D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-row-surface': '#F3CBC8',
+        'error-row-accent': '#B54223',
+        'error-row-text': '#8C2D14',
+        'warning': '#A96721',
+        'warning-surface': '#F9ECDF',
+        'warning-text': '#7C450A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'title-sm': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <main class="min-h-[1024px] w-full bg-background grid place-items-center p-page-margin" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- COMPONENT: card-action -->
+    <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm p-gutter-xl w-full max-w-[400px] flex flex-col gap-gutter-lg">
+      <!-- SLOT: header -->
+      <header class="flex flex-col gap-gutter-xs border-b border-border-subtle/50 pb-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">account_balance</span>
+          <!-- COMPONENT: typography-headline -->
+          <h1 data-component-id="typography-headline" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Portal Financiero</h1>
+        </div>
+        <!-- COMPONENT: typography-body -->
+        <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted">Acceso al sistema corporativo</p>
+      </header>
+
+      <!-- SLOT: body -->
+      <form id="login-form" class="flex flex-col gap-gutter-lg" novalidate>
+        <div class="flex flex-col gap-gutter-md">
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <span class="font-body text-label-md text-on-surface" data-design-text-token="label-md">Nombre de usuario</span>
+            <input id="username" name="username" type="text" autocomplete="username" placeholder="Ingrese su usuario" required class="w-full bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-md py-gutter-sm min-h-10 font-body text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-state-change ease-state-change">
+          </label>
+
+          <!-- COMPONENT: input-field-password -->
+          <label data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-gutter-xs w-full">
+            <span class="font-body text-label-md text-on-surface" data-design-text-token="label-md">Contraseña</span>
+            <div class="relative flex items-center">
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Ingrese su contraseña" required class="w-full bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded pl-gutter-md pr-10 py-gutter-sm min-h-10 font-body text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-state-change ease-state-change">
+              <!-- COMPONENT: button-icon -->
+              <button id="toggle-password" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Mostrar contraseña" class="absolute right-gutter-sm inline-flex items-center justify-center text-on-surface-muted hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm p-gutter-xs transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span id="toggle-password-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </label>
+        </div>
+
+        <p id="form-feedback" role="alert" hidden class="font-body text-label-sm text-error" data-design-text-token="label-sm"></p>
+
+        <!-- SLOT: actions -->
+        <footer class="flex flex-col gap-gutter-sm">
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-[44px] transition-colors duration-state-change ease-state-change cursor-pointer">
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">Iniciar sesión</span>
+          </button>
+        </footer>
+      </form>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      var passwordInput = document.getElementById('password');
+      var toggleButton = document.getElementById('toggle-password');
+      var toggleIcon = document.getElementById('toggle-password-icon');
+      var form = document.getElementById('login-form');
+      var usernameInput = document.getElementById('username');
+      var feedback = document.getElementById('form-feedback');
+
+      if (toggleButton && passwordInput && toggleIcon) {
+        toggleButton.addEventListener('click', function () {
+          var isPassword = passwordInput.type === 'password';
+          passwordInput.type = isPassword ? 'text' : 'password';
+          toggleIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
+          toggleButton.setAttribute('aria-label', isPassword ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        });
+      }
+
+      if (form && usernameInput && passwordInput && feedback) {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var user = usernameInput.value.trim();
+          var pass = passwordInput.value;
+
+          if (!user || !pass) {
+            feedback.textContent = 'Complete su nombre de usuario y contraseña para continuar.';
+            feedback.hidden = false;
+            return;
+          }
+
+          feedback.hidden = true;
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

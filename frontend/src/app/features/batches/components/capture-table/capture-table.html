@@ -1,0 +1,428 @@
+<article
+  class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden flex flex-col"
+>
+  <header
+    class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface"
+  >
+    <div class="flex items-center gap-gutter-sm">
+      <h1 class="font-body text-title-sm text-on-surface">{{ title() }}</h1>
+      @if (pagination(); as meta) {
+        <span class="font-body text-label-sm text-on-surface-muted tabular-nums">
+          · {{ meta.totalItems }} {{ meta.totalItems === 1 ? 'registro' : 'registros' }}
+        </span>
+      }
+    </div>
+
+    @if (errorCount() > 0) {
+      <div
+        role="alert"
+        class="inline-flex items-center gap-gutter-xs bg-error-row-surface border border-error-row-accent rounded px-gutter-sm py-gutter-xs"
+      >
+        <span class="material-symbols-outlined text-[16px] text-error-row-accent" aria-hidden="true">
+          error
+        </span>
+        <span class="font-body text-label-sm text-error-row-text">
+          {{ errorCount() }}
+          {{ errorCount() === 1 ? 'fila con duplicado detectado' : 'filas con duplicados detectados' }}
+        </span>
+      </div>
+    }
+  </header>
+
+  @if (errorMessage()) {
+    <div
+      role="alert"
+      class="flex items-start gap-gutter-xs bg-error-row-surface border-b border-error-row-accent px-gutter-lg py-gutter-sm font-body text-label-sm text-error-row-text"
+    >
+      <span class="material-symbols-outlined text-[18px] text-error-row-accent shrink-0" aria-hidden="true">
+        error
+      </span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div
+      role="status"
+      class="flex items-center gap-gutter-xs bg-primary-container border-b border-primary/20 px-gutter-lg py-gutter-sm font-body text-label-sm text-on-primary-container"
+    >
+      <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+        check_circle
+      </span>
+      <span>{{ successMessage() }}</span>
+    </div>
+  }
+
+  <div class="w-full overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead class="bg-surface-subtle border-b border-border-subtle">
+        @if (isAfiliadoStep()) {
+          <tr>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              ID
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Nombre Completo
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              NSS
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              CURP
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Link CURP
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Link NSS
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Pegar Aquí
+            </th>
+          </tr>
+        } @else {
+          <tr>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              ID
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Nombre
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Apellido Paterno
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Apellido Materno
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              NSS
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              CURP
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Link NSS
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Link CURP
+            </th>
+            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+              Pegar Aquí
+            </th>
+          </tr>
+        }
+      </thead>
+
+      <tbody class="divide-y divide-border-subtle bg-surface">
+        @if (isLoading()) {
+          <tr>
+            <td
+              [attr.colspan]="columnCount()"
+              class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted"
+            >
+              Cargando registros...
+            </td>
+          </tr>
+        } @else if (rows().length === 0) {
+          <tr>
+            <td
+              [attr.colspan]="columnCount()"
+              class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted"
+            >
+              No hay registros disponibles en esta base de datos.
+            </td>
+          </tr>
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr
+              [class]="
+                hasRowError(row.id)
+                  ? 'bg-error-row-surface text-error-row-text border-l-4 border-error-row-accent'
+                  : 'hover:bg-surface-subtle transition-colors duration-state-change ease-state-change'
+              "
+            >
+              <td
+                [class]="
+                  hasRowError(row.id)
+                    ? 'px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums whitespace-nowrap text-error-row-text'
+                    : 'px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums whitespace-nowrap text-on-surface'
+                "
+              >
+                {{ row.id }}
+              </td>
+
+              @if (isAfiliadoStep()) {
+                <td
+                  [class]="
+                    hasRowError(row.id)
+                      ? 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-error-row-text'
+                      : 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-on-surface'
+                  "
+                >
+                  {{ getFullName(row) }}
+                </td>
+              } @else {
+                <td
+                  [class]="
+                    hasRowError(row.id)
+                      ? 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-error-row-text'
+                      : 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-on-surface'
+                  "
+                >
+                  {{ row.nombre || '—' }}
+                </td>
+                <td
+                  [class]="
+                    hasRowError(row.id)
+                      ? 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-error-row-text'
+                      : 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-on-surface'
+                  "
+                >
+                  {{ row.apellidoPaterno || '—' }}
+                </td>
+                <td
+                  [class]="
+                    hasRowError(row.id)
+                      ? 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-error-row-text'
+                      : 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-on-surface'
+                  "
+                >
+                  {{ row.apellidoMaterno || '—' }}
+                </td>
+              }
+
+              <td
+                [class]="
+                  hasRowError(row.id)
+                    ? 'px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums whitespace-nowrap text-error-row-text'
+                    : 'px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums whitespace-nowrap text-on-surface'
+                "
+              >
+                {{ row.nss }}
+              </td>
+
+              <td
+                [class]="
+                  hasRowError(row.id)
+                    ? 'px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums whitespace-nowrap text-error-row-text'
+                    : 'px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums whitespace-nowrap text-on-surface'
+                "
+              >
+                {{ row.curp || '—' }}
+              </td>
+
+              <!-- Orden exacto de links según la etapa -->
+              @if (isAfiliadoStep()) {
+                <!-- Datos Afiliado: Link CURP primero, luego Link NSS -->
+                <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
+                  @if (row.linkCurp) {
+                    <a
+                      [href]="row.linkCurp"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [class]="
+                        hasRowError(row.id)
+                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                      "
+                    >
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        open_in_new
+                      </span>
+                      <span>Abrir CURP</span>
+                    </a>
+                  } @else {
+                    <span
+                      aria-disabled="true"
+                      class="inline-flex items-center justify-center rounded border border-border-subtle/70 bg-surface-subtle text-text-secondary px-gutter-sm py-gutter-xs font-body text-label-sm cursor-not-allowed"
+                    >
+                      S/D
+                    </span>
+                  }
+                </td>
+
+                <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
+                  @if (row.linkNss) {
+                    <a
+                      [href]="row.linkNss"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [class]="
+                        hasRowError(row.id)
+                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                      "
+                    >
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        open_in_new
+                      </span>
+                      <span>Abrir NSS</span>
+                    </a>
+                  } @else {
+                    <span
+                      aria-disabled="true"
+                      class="inline-flex items-center justify-center rounded border border-border-subtle/70 bg-surface-subtle text-text-secondary px-gutter-sm py-gutter-xs font-body text-label-sm cursor-not-allowed"
+                    >
+                      S/D
+                    </span>
+                  }
+                </td>
+              } @else {
+                <!-- Datos Solicitante y Detalle Concepto: Link NSS primero, luego Link CURP -->
+                <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
+                  @if (row.linkNss) {
+                    <a
+                      [href]="row.linkNss"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [class]="
+                        hasRowError(row.id)
+                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                      "
+                    >
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        open_in_new
+                      </span>
+                      <span>Abrir NSS</span>
+                    </a>
+                  } @else {
+                    <span
+                      aria-disabled="true"
+                      class="inline-flex items-center justify-center rounded border border-border-subtle/70 bg-surface-subtle text-text-secondary px-gutter-sm py-gutter-xs font-body text-label-sm cursor-not-allowed"
+                    >
+                      S/D
+                    </span>
+                  }
+                </td>
+
+                <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
+                  @if (row.linkCurp) {
+                    <a
+                      [href]="row.linkCurp"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [class]="
+                        hasRowError(row.id)
+                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                      "
+                    >
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        open_in_new
+                      </span>
+                      <span>Abrir CURP</span>
+                    </a>
+                  } @else {
+                    <span
+                      aria-disabled="true"
+                      class="inline-flex items-center justify-center rounded border border-border-subtle/70 bg-surface-subtle text-text-secondary px-gutter-sm py-gutter-xs font-body text-label-sm cursor-not-allowed"
+                    >
+                      S/D
+                    </span>
+                  }
+                </td>
+              }
+
+              <!-- Pegar Aquí (textarea compacto de 1 línea para preservar saltos de línea del HTML) -->
+              <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
+                <div class="flex flex-col gap-gutter-xs">
+                  <textarea
+                    rows="1"
+                    [ngModel]="getDraftText(row.id)"
+                    (ngModelChange)="onDraftChange(row.id, $event)"
+                    [placeholder]="
+                      row.hasRawData ? 'Capturado ✓ (reemplazar)' : 'Pegar aquí'
+                    "
+                    [attr.aria-label]="'Pegar aquí para registro ' + row.id"
+                    [attr.aria-invalid]="hasRowError(row.id) ? 'true' : null"
+                    [title]="getRowError(row.id) || ''"
+                    [class]="
+                      hasRowError(row.id)
+                        ? 'w-44 h-8 resize-none overflow-hidden bg-surface text-error-row-accent placeholder:text-error-row-accent/70 border border-error-row-accent rounded px-gutter-sm py-gutter-xs font-body text-label-sm leading-5 focus:outline-none focus:ring-1 focus:ring-error-row-accent'
+                        : 'w-44 h-8 resize-none overflow-hidden bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm leading-5 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary'
+                    "
+                  ></textarea>
+                  @if (getRowError(row.id); as reason) {
+                    <span class="font-body text-[11px] leading-tight text-error-row-text max-w-[176px] whitespace-normal">
+                      {{ reason }}
+                    </span>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pie de tabla: paginación a la izquierda y botón Aceptar en #184BA1 a la derecha -->
+  <footer
+    class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-t border-border-subtle bg-surface"
+  >
+    @if (pagination(); as meta) {
+      <div class="flex flex-wrap items-center gap-gutter-md">
+        <span class="font-body text-label-sm text-on-surface-muted tabular-nums">
+          {{ paginationSummary() }}
+        </span>
+        <nav
+          [attr.aria-label]="'Paginación de ' + title()"
+          class="inline-flex items-center gap-gutter-xs"
+        >
+          <button
+            type="button"
+            aria-label="Página anterior"
+            [disabled]="!meta.hasPrevPage || isLoading() || isSaving()"
+            (click)="goToPage(meta.page - 1)"
+            class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+              chevron_left
+            </span>
+          </button>
+
+          @for (pageNum of visiblePages(); track pageNum) {
+            <button
+              type="button"
+              [attr.aria-label]="'Página ' + pageNum"
+              [attr.aria-current]="pageNum === meta.page ? 'page' : null"
+              [disabled]="isLoading() || isSaving()"
+              (click)="goToPage(pageNum)"
+              [class]="
+                pageNum === meta.page
+                  ? 'inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary font-body text-label-sm tabular-nums cursor-pointer'
+                  : 'inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-label-sm tabular-nums transition-colors duration-state-change ease-state-change cursor-pointer'
+              "
+            >
+              {{ pageNum }}
+            </button>
+          }
+
+          <button
+            type="button"
+            aria-label="Página siguiente"
+            [disabled]="!meta.hasNextPage || isLoading() || isSaving()"
+            (click)="goToPage(meta.page + 1)"
+            class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+              chevron_right
+            </span>
+          </button>
+        </nav>
+      </div>
+    }
+
+    <button
+      type="button"
+      [disabled]="isLoading() || isSaving() || rows().length === 0"
+      (click)="onAccept()"
+      class="inline-flex items-center justify-center bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer"
+    >
+      <span class="font-body text-label-lg">
+        {{ isSaving() ? 'Guardando...' : 'Aceptar' }}
+      </span>
+    </button>
+  </footer>
+</article>

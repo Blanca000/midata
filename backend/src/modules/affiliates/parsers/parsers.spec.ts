@@ -1,0 +1,217 @@
+import fs from 'fs';
+import path from 'path';
+import { describe, expect, it } from 'vitest';
+import { PhoneStatus, RecordStatus } from '@prisma/client';
+import { parseAmount } from './amount';
+import {
+  decodeLatin1OrUtf8,
+  parseDatosAfiliado,
+} from './datos-afiliado.parser';
+import {
+  parseDatosSolicitante,
+  resolvePhoneOutcome,
+} from './datos-solicitante.parser';
+import { parseDetalleConcepto } from './detalle-concepto.parser';
+
+const SAMPLE_HTML_PATH = path.resolve(
+  __dirname,
+  '../../../../../docs/examples/response_datos_afiliado.html'
+);
+
+describe('parseAmount', () => {
+  it('parses nómina/concepto currency formats with signs', () => {
+    expect(parseAmount('$ 7,722.33')).toBe(7722.33);
+    expect(parseAmount('-$ 536.68')).toBe(-536.68);
+    expect(parseAmount('$ -536.68')).toBe(-536.68);
+    expect(parseAmount('$ 12,323.35')).toBe(12323.35);
+    expect(parseAmount('$ 0.00')).toBe(0);
+    expect(parseAmount('$ 1234.56')).toBe(1234.56);
+  });
+
+  it('parses préstamos HTML format (dot thousands, comma decimals)', () => {
+    expect(parseAmount('$175.267,20')).toBe(175267.2);
+    expect(parseAmount('$2.921,12')).toBe(2921.12);
+    expect(parseAmount('$75.949,12')).toBe(75949.12);
+    expect(parseAmount('-$1.250,50')).toBe(-1250.5);
+  });
+
+  it('handles empty or nullish values safely', () => {
+    expect(parseAmount('')).toBe(0);
+    expect(parseAmount(null)).toBe(0);
+    expect(parseAmount(undefined)).toBe(0);
+  });
+});
+
+describe('decodeLatin1OrUtf8', () => {
+  it('decodes ISO-8859-1 buffers with Ñ and accents', () => {
+    const latin1Buffer = Buffer.from('Delegación PEÑA', 'latin1');
+    expect(decodeLatin1OrUtf8(latin1Buffer)).toBe('Delegación PEÑA');
+  });
+});
+
+describe('parseDatosAfiliado', () => {
+  it('parses the real response_datos_afiliado.html sample accurately', () => {
+    const htmlBuffer = fs.readFileSync(SAMPLE_HTML_PATH);
+    const parsed = parseDatosAfiliado(htmlBuffer);
+
+    expect(parsed.nss).toBe('43725127484');
+    expect(parsed.apellidoPaterno).toBe('RUBIO');
+    expect(parsed.apellidoMaterno).toBe('DE LA ROSA');
+    expect(parsed.nombre).toBe('JUAN');
+    expect(parsed.sexo).toBe('MASCULINO');
+    expect(parsed.curp).toBe('RURJ511230HTSBSN09');
+    expect(parsed.delegacion).toBe('20 - NUEVO LEON');
+    expect(parsed.subdelegacion).toBe('31 - SUBDELEGACION 2 NORESTE H. FF. CC.');
+
+    expect(parsed.solicitudCount).toBe(1);
+    expect(parsed.firstIdSolicitud).toBe('01');
+    expect(parsed.solicitanteStatus).toBeNull();
+
+    expect(parsed.tipoPension).toBe('CE - CESANTIA');
+    expect(parsed.latestIdPago).toBe('807760311');
+    expect(parsed.latestIdPeriodo).toBe('202612');
+    expect(parsed.latestIdGrupoFamiliar).toBe('01');
+    expect(parsed.conceptoStatus).toBeNull();
+
+    expect(parsed.loans).toHaveLength(1);
+    const loan = parsed.loans[0];
+    expect(loan.financiera).toContain('BANCO MULTIVA');
+    expect(loan.contrato).toBe('01242002493-7');
+    expect(loan.estado).toBe('Préstamo en recuperación');
+    expect(loan.fechaAlta.toISOString().slice(0, 10)).toBe('2024-02-06');
+    expect(loan.importePrestamo).toBe(175267.2);
+    expect(loan.descuentoMensual).toBe(2921.12);
+    expect(loan.saldoPendiente).toBe(75949.12);
+  });
+
+  it('marks SIN_DATOS and filters loans when no solicitudes, nómina or active loans exist', () => {
+    const html = `
+      <html><body>
+        <table>
+          <tr><td colspan="4">DATOS AFILIADO</td></tr>
+          <tr><td>NSS:</td><td>123456789/0</td><td>Apellido Paterno:</td><td>PE&Ntilde;A</td></tr>
+          <tr><td>Apellido Materno:</td><td>G&Oacute;MEZ</td><td>Nombre(s):</td><td>MAR&Iacute;A</td></tr>
+        </table>
+        <table>
+          <tr>
+            <th>Entidad Financiera</th>
+            <th>Número de Contrato</th>
+            <th>Estado del Préstamo</th>
+            <th>Fecha Alta</th>
+            <th>Importe Préstamo Con Intereses</th>
+            <th>Descuento Mensual</th>
+            <th>Saldo Pendiente</th>
+          </tr>
+          <tr>
+            <td>FINANCIERA ACTIVA</td><td>C-1</td><td>Préstamo otorgado</td><td>10/01/2025</td><td>$10.000,00</td><td>$500,00</td><td>$8.500,00</td>
+          </tr>
+          <tr>
+            <td>FINANCIERA CERRADA</td><td>C-2</td><td>Préstamo liquidado</td><td>01/01/2022</td><td>$5.000,00</td><td>$250,00</td><td>$0,00</td>
+          </tr>
+        </table>
+      </body></html>
+    `;
+
+    const parsed = parseDatosAfiliado(html);
+    expect(parsed.nss).toBe('01234567890');
+    expect(parsed.apellidoPaterno).toBe('PEÑA');
+    expect(parsed.apellidoMaterno).toBe('GÓMEZ');
+    expect(parsed.nombre).toBe('MARÍA');
+
+    expect(parsed.solicitudCount).toBe(0);
+    expect(parsed.firstIdSolicitud).toBeNull();
+    expect(parsed.solicitanteStatus).toBe(RecordStatus.SIN_DATOS);
+    expect(parsed.phoneStatus).toBe(PhoneStatus.SIN_TELEFONO_NI_URL);
+    expect(parsed.telefono).toBe('S/D');
+
+    expect(parsed.conceptoStatus).toBe(RecordStatus.SIN_DATOS);
+    expect(parsed.latestIdPago).toBeNull();
+
+    expect(parsed.loans).toHaveLength(1);
+    expect(parsed.loans[0].financiera).toBe('FINANCIERA ACTIVA');
+    expect(parsed.loans[0].importePrestamo).toBe(10000);
+    expect(parsed.loans[0].descuentoMensual).toBe(500);
+    expect(parsed.loans[0].saldoPendiente).toBe(8500);
+  });
+});
+
+describe('parseDatosSolicitante', () => {
+  it('extracts fields from the real Datos del Solicitante text sample', () => {
+    const sample = `
+      Datos del Solicitante
+      Apellido Paterno: SAENZ
+      Apellido Materno: LOZANO
+      Nombre(s): RAFAEL
+      Sexo: MASCULINO
+      UMF Control: 19
+      Dirección ( Calle - Número Exterior - Número Interior ): AV. LAS PALMAS 123 INT 4
+      Colonia: RESIDENCIAL LAS PALMAS
+      Código Postal: 66634
+      Delegación o Municipio: APODACA
+      Entidad: NUEVO LEON
+      Teléfono: (81) 21815927
+      Correo electrónico: rafael.saenz@ejemplo.com
+    `;
+
+    const parsed = parseDatosSolicitante(sample);
+    expect(parsed.sexo).toBe('MASCULINO');
+    expect(parsed.umfControl).toBe('19');
+    expect(parsed.direccion).toBe('AV. LAS PALMAS 123 INT 4');
+    expect(parsed.colonia).toBe('RESIDENCIAL LAS PALMAS');
+    expect(parsed.cp).toBe('66634');
+    expect(parsed.municipio).toBe('APODACA');
+    expect(parsed.entidad).toBe('NUEVO LEON');
+    expect(parsed.telefono).toBe('(81) 21815927');
+    expect(parsed.correo).toBe('rafael.saenz@ejemplo.com');
+
+    expect(resolvePhoneOutcome(parsed.telefono, 1)).toEqual({
+      telefono: '(81) 21815927',
+      phoneStatus: PhoneStatus.CON_TELEFONO,
+    });
+  });
+
+  it('applies phone status rules when teléfono is missing', () => {
+    expect(resolvePhoneOutcome(null, 0)).toEqual({
+      telefono: 'S/D',
+      phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL,
+    });
+    expect(resolvePhoneOutcome('   ', 1)).toEqual({
+      telefono: 'S/D',
+      phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL,
+    });
+    expect(resolvePhoneOutcome(null, 2)).toEqual({
+      telefono: null,
+      phoneStatus: PhoneStatus.PENDIENTE_CON_URL,
+    });
+  });
+});
+
+describe('parseDetalleConcepto', () => {
+  it('computes liquidezEfectiva, percepcionesActuales and capacidadActualPct accurately', () => {
+    const sample = `
+      Concepto\tImporte
+      001 - CUANTIA BASICA\t$ 7,722.33
+      002 - AGUINALDO\t$ 4,601.02
+      012 - DESCUENTO POR PRESTAMO\t-$ 536.68
+      TOTAL CONCEPTO GLOBAL\t$ 11,786.67
+    `;
+
+    const parsed = parseDetalleConcepto(sample);
+    expect(parsed.liquidezEfectiva).toBe(12323.35);
+    expect(parsed.percepcionesActuales).toBe(11786.67);
+    expect(parsed.capacidadActualPct).toBe(31.37);
+  });
+
+  it('handles "$ -amount" format and returns 0% capacity when percepcionesActuales <= 0', () => {
+    const sample = `
+      Concepto Importe
+      012 - DESCUENTO $ -536.68
+      TOTAL CONCEPTO GLOBAL $ 0.00
+    `;
+
+    const parsed = parseDetalleConcepto(sample);
+    expect(parsed.liquidezEfectiva).toBe(0);
+    expect(parsed.percepcionesActuales).toBe(0);
+    expect(parsed.capacidadActualPct).toBe(0);
+  });
+});

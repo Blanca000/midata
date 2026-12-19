@@ -1,0 +1,314 @@
+import * as cheerio from 'cheerio';
+import { PhoneStatus, RecordStatus } from '@prisma/client';
+import { normalizeText, parseAmount } from './amount';
+
+export interface ParsedLoan {
+  financiera: string;
+  contrato: string;
+  estado: string;
+  fechaAlta: Date;
+  importePrestamo: number;
+  descuentoMensual: number;
+  saldoPendiente: number;
+}
+
+export interface ParsedDatosAfiliado {
+  nss: string | null;
+  apellidoPaterno: string | null;
+  apellidoMaterno: string | null;
+  nombre: string | null;
+  sexo: string | null;
+  curp: string | null;
+  delegacion: string | null;
+  subdelegacion: string | null;
+  solicitudCount: number;
+  firstIdSolicitud: string | null;
+  tipoPension: string | null;
+  latestIdPago: string | null;
+  latestIdPeriodo: string | null;
+  latestIdGrupoFamiliar: string | null;
+  solicitanteStatus: RecordStatus | null;
+  conceptoStatus: RecordStatus | null;
+  phoneStatus: PhoneStatus | null;
+  telefono: string | null;
+  loans: ParsedLoan[];
+}
+
+const VALID_LOAN_STATES = new Set([
+  'PRESTAMO EN RECUPERACION',
+  'PRESTAMO OTORGADO',
+]);
+
+/**
+ * Decode Buffer or string handling ISO-8859-1 (Latin-1) HTML safely.
+ */
+export function decodeLatin1OrUtf8(input: string | Buffer): string {
+  if (typeof input === 'string') {
+    return input;
+  }
+  const asUtf8 = input.toString('utf8');
+  if (asUtf8.includes('\uFFFD')) {
+    return input.toString('latin1');
+  }
+  return asUtf8;
+}
+
+function cleanCellText(value: string): string {
+  return value.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function normalizeNss(raw: string): string | null {
+  const cleaned = raw.replace(/[\s\-/]/g, '');
+  if (!cleaned) {
+    return null;
+  }
+  return cleaned.length < 11 ? cleaned.padStart(11, '0') : cleaned;
+}
+
+function parseDdMmYyyy(raw: string): Date | null {
+  const match = raw.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) {
+    return null;
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado {
+  const html = decodeLatin1OrUtf8(input);
+  const $ = cheerio.load(html);
+
+  const result: ParsedDatosAfiliado = {
+    nss: null,
+    apellidoPaterno: null,
+    apellidoMaterno: null,
+    nombre: null,
+    sexo: null,
+    curp: null,
+    delegacion: null,
+    subdelegacion: null,
+    solicitudCount: 0,
+    firstIdSolicitud: null,
+    tipoPension: null,
+    latestIdPago: null,
+    latestIdPeriodo: null,
+    latestIdGrupoFamiliar: null,
+    solicitanteStatus: null,
+    conceptoStatus: null,
+    phoneStatus: null,
+    telefono: null,
+    loans: [],
+  };
+
+  // 1) Sección DATOS AFILIADO (tabla interna que contiene la cabecera DATOS AFILIADO)
+  $('table').each((_, tbl) => {
+    const $tbl = $(tbl);
+    if ($tbl.find('table').length > 0) {
+      return;
+    }
+
+    const tableText = normalizeText($tbl.text());
+    if (!tableText.includes('DATOS AFILIADO')) {
+      return;
+    }
+
+    $tbl.find('tr').each((__, tr) => {
+      const cells = $(tr).children('td, th').toArray();
+      for (let i = 0; i < cells.length - 1; i++) {
+        const label = normalizeText($(cells[i]).text()).replace(/:$/, '').trim();
+        const value = cleanCellText($(cells[i + 1]).text());
+        if (!label || !value) {
+          continue;
+        }
+
+        if (label === 'NSS' && !result.nss) {
+          result.nss = normalizeNss(value);
+        } else if (label === 'APELLIDO PATERNO' && !result.apellidoPaterno) {
+          result.apellidoPaterno = value;
+        } else if (label === 'APELLIDO MATERNO' && !result.apellidoMaterno) {
+          result.apellidoMaterno = value;
+        } else if ((label === 'NOMBRE(S)' || label === 'NOMBRE') && !result.nombre) {
+          result.nombre = value;
+        } else if (label === 'SEXO' && !result.sexo) {
+          result.sexo = value;
+        } else if (label === 'CURP' && !result.curp) {
+          result.curp = value.toUpperCase();
+        } else if (label === 'DELEGACION' && !result.delegacion) {
+          result.delegacion = value;
+        } else if (label === 'SUBDELEGACION' && !result.subdelegacion) {
+          result.subdelegacion = value;
+        }
+      }
+    });
+  });
+
+  // 2) Sección SOLICITUDES ASOCIADAS AL AFILIADO
+  const solicitudElements = $('[onclick*="detalleSolicitudesPension"]');
+  result.solicitudCount = solicitudElements.length;
+
+  if (solicitudElements.length > 0) {
+    const firstOnClick = $(solicitudElements[0]).attr('onclick') ?? '';
+    const match = firstOnClick.match(
+      /detalleSolicitudesPension\s*\(\s*['"]([^'"]*)['"]\s*\)/i
+    );
+    if (match) {
+      result.firstIdSolicitud = match[1].trim() || null;
+    }
+  } else {
+    result.solicitanteStatus = RecordStatus.SIN_DATOS;
+    result.phoneStatus = PhoneStatus.SIN_TELEFONO_NI_URL;
+    result.telefono = 'S/D';
+  }
+
+  // 3) Sección RESULTADOS DE NÓMINA (solo PRIMERA fila = periodo más reciente)
+  const nominaElements = $('[onclick*="detallePagoNomina"]');
+  if (nominaElements.length > 0) {
+    const firstEl = $(nominaElements[0]);
+    const onclickAttr = firstEl.attr('onclick') ?? '';
+    const match = onclickAttr.match(
+      /detallePagoNomina\s*\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*\)/i
+    );
+
+    if (match) {
+      result.latestIdPago = match[1].trim() || null;
+      // match[2] es datoNss
+      result.latestIdPeriodo = match[3].trim() || null;
+      result.latestIdGrupoFamiliar = match[4].trim() || null;
+    }
+
+    const row = firstEl.closest('tr');
+    const table = row.closest('table');
+    let tipoPensionIdx = -1;
+
+    const headerCells = table.find('tr').first().children('th, td');
+    headerCells.each((idx, cell) => {
+      const h = normalizeText($(cell).text());
+      if (h === 'TIPO PENSION') {
+        tipoPensionIdx = idx;
+      }
+    });
+
+    if (tipoPensionIdx >= 0) {
+      const value = cleanCellText(row.children('td, th').eq(tipoPensionIdx).text());
+      result.tipoPension = value || null;
+    } else {
+      const cells = row.children('td, th');
+      if (cells.length > 3) {
+        result.tipoPension = cleanCellText(cells.eq(3).text()) || null;
+      }
+    }
+  } else {
+    result.conceptoStatus = RecordStatus.SIN_DATOS;
+  }
+
+  // 4) Sección PRÉSTAMOS OTORGADOS POR LAS INSTITUCIONES FINANCIERAS
+  $('table').each((_, tbl) => {
+    const $tbl = $(tbl);
+    // Tomar únicamente la tabla más interna de préstamos para evitar duplicar filas
+    if ($tbl.find('table').length > 0) {
+      return;
+    }
+
+    const rows = $tbl.find('tr').toArray();
+    if (rows.length < 2) {
+      return;
+    }
+
+    const headerIndexMap: Record<string, number> = {};
+    let headerRowIndex = -1;
+
+    for (let r = 0; r < Math.min(rows.length, 3); r++) {
+      const cells = $(rows[r]).children('th, td').toArray();
+      const candidate: Record<string, number> = {};
+
+      cells.forEach((cell, idx) => {
+        const text = normalizeText($(cell).text());
+        if (text.includes('ENTIDAD FINANCIERA')) {
+          candidate.financiera = idx;
+        } else if (text.includes('NUMERO DE CONTRATO')) {
+          candidate.contrato = idx;
+        } else if (text.includes('ESTADO DEL PRESTAMO')) {
+          candidate.estado = idx;
+        } else if (text.includes('FECHA ALTA')) {
+          candidate.fechaAlta = idx;
+        } else if (text.includes('IMPORTE PRESTAMO')) {
+          candidate.importePrestamo = idx;
+        } else if (text.includes('DESCUENTO MENSUAL')) {
+          candidate.descuentoMensual = idx;
+        } else if (text.includes('SALDO PENDIENTE')) {
+          candidate.saldoPendiente = idx;
+        }
+      });
+
+      if (
+        candidate.financiera !== undefined &&
+        candidate.contrato !== undefined &&
+        candidate.estado !== undefined &&
+        candidate.saldoPendiente !== undefined
+      ) {
+        Object.assign(headerIndexMap, candidate);
+        headerRowIndex = r;
+        break;
+      }
+    }
+
+    if (headerRowIndex === -1) {
+      return;
+    }
+
+    for (let r = headerRowIndex + 1; r < rows.length; r++) {
+      const cells = $(rows[r]).children('td, th').toArray();
+      if (cells.length === 0) {
+        continue;
+      }
+
+      const getCell = (key: string): string => {
+        const idx = headerIndexMap[key];
+        if (idx === undefined || idx >= cells.length) {
+          return '';
+        }
+        return cleanCellText($(cells[idx]).text());
+      };
+
+      const rawEstado = getCell('estado');
+      const normalizedEstado = normalizeText(rawEstado);
+
+      if (!VALID_LOAN_STATES.has(normalizedEstado)) {
+        continue;
+      }
+
+      const financiera = getCell('financiera');
+      const contrato = getCell('contrato');
+      const fechaAlta = parseDdMmYyyy(getCell('fechaAlta')) ?? new Date(Date.UTC(1970, 0, 1));
+      const importePrestamo = parseAmount(getCell('importePrestamo'));
+      const descuentoMensual = parseAmount(getCell('descuentoMensual'));
+      const saldoPendiente = parseAmount(getCell('saldoPendiente'));
+
+      if (!financiera && !contrato) {
+        continue;
+      }
+
+      result.loans.push({
+        financiera,
+        contrato,
+        estado: rawEstado,
+        fechaAlta,
+        importePrestamo,
+        descuentoMensual,
+        saldoPendiente,
+      });
+    }
+  });
+
+  return result;
+}

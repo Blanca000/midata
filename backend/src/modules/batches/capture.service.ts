@@ -1,0 +1,334 @@
+import crypto from 'crypto';
+import { PhoneStatus, Prisma, RecordStatus } from '@prisma/client';
+import { prisma } from '../../config/prisma';
+import { HttpError } from '../../middlewares/error.middleware';
+import { CaptureStep } from '../affiliates/url-builder';
+import { parseDatosAfiliado } from '../affiliates/parsers/datos-afiliado.parser';
+import {
+  parseDatosSolicitante,
+  resolvePhoneOutcome,
+} from '../affiliates/parsers/datos-solicitante.parser';
+import { parseDetalleConcepto } from '../affiliates/parsers/detalle-concepto.parser';
+import { CaptureEntryInput } from './capture.schema';
+
+export interface CaptureConflict {
+  affiliateId: number;
+  reason: string;
+}
+
+export function normalizeRawText(rawText: string): string {
+  return rawText.trim().replace(/\s+/g, ' ');
+}
+
+export function hashNormalizedText(normalized: string): string {
+  return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
+}
+
+const STEP_FIELDS: Record<
+  CaptureStep,
+  {
+    rawField: 'rawDatosAfiliado' | 'rawDatosSolicitante' | 'rawDetalleConcepto';
+    hashField:
+      | 'rawDatosAfiliadoHash'
+      | 'rawDatosSolicitanteHash'
+      | 'rawDetalleConceptoHash';
+  }
+> = {
+  afiliado: {
+    rawField: 'rawDatosAfiliado',
+    hashField: 'rawDatosAfiliadoHash',
+  },
+  solicitante: {
+    rawField: 'rawDatosSolicitante',
+    hashField: 'rawDatosSolicitanteHash',
+  },
+  concepto: {
+    rawField: 'rawDetalleConcepto',
+    hashField: 'rawDetalleConceptoHash',
+  },
+};
+
+function toDecimal(value: number): Prisma.Decimal {
+  return new Prisma.Decimal(value.toFixed(2));
+}
+
+/**
+ * Ejecuta el parser correspondiente a la etapa dentro de la misma transacción.
+ */
+async function onCaptureSaved(
+  tx: Prisma.TransactionClient,
+  step: CaptureStep,
+  affiliateId: number,
+  rawText: string
+): Promise<void> {
+  if (step === 'afiliado') {
+    const parsed = parseDatosAfiliado(rawText);
+
+    const updateData: Prisma.AffiliateUpdateInput = {
+      solicitudCount: parsed.solicitudCount,
+      firstIdSolicitud: parsed.firstIdSolicitud,
+      tipoPension: parsed.tipoPension,
+      latestIdPago: parsed.latestIdPago,
+      latestIdPeriodo: parsed.latestIdPeriodo,
+      latestIdGrupoFamiliar: parsed.latestIdGrupoFamiliar,
+      afiliadoStatus: RecordStatus.PROCESADO,
+    };
+
+    if (parsed.nss) {
+      updateData.nss = parsed.nss;
+    }
+    if (parsed.apellidoPaterno) {
+      updateData.apellidoPaterno = parsed.apellidoPaterno;
+    }
+    if (parsed.apellidoMaterno) {
+      updateData.apellidoMaterno = parsed.apellidoMaterno;
+    }
+    if (parsed.nombre) {
+      updateData.nombre = parsed.nombre;
+    }
+    if (parsed.sexo) {
+      updateData.sexo = parsed.sexo;
+    }
+    if (parsed.curp) {
+      updateData.curp = parsed.curp;
+    }
+    if (parsed.delegacion) {
+      updateData.delegacion = parsed.delegacion;
+    }
+    if (parsed.subdelegacion) {
+      updateData.subdelegacion = parsed.subdelegacion;
+    }
+    if (parsed.solicitudCount === 0) {
+      updateData.solicitanteStatus = RecordStatus.SIN_DATOS;
+      updateData.phoneStatus = PhoneStatus.SIN_TELEFONO_NI_URL;
+      updateData.telefono = 'S/D';
+    }
+    if (parsed.conceptoStatus === RecordStatus.SIN_DATOS) {
+      updateData.conceptoStatus = RecordStatus.SIN_DATOS;
+    }
+
+    await tx.affiliate.update({
+      where: { id: affiliateId },
+      data: updateData,
+    });
+
+    // Reemplazar préstamos previos del afiliado al re-procesar
+    await tx.loan.deleteMany({ where: { affiliateId } });
+    if (parsed.loans.length > 0) {
+      await tx.loan.createMany({
+        data: parsed.loans.map((loan) => ({
+          affiliateId,
+          financiera: loan.financiera,
+          contrato: loan.contrato,
+          estado: loan.estado,
+          fechaAlta: loan.fechaAlta,
+          importePrestamo: toDecimal(loan.importePrestamo),
+          descuentoMensual: toDecimal(loan.descuentoMensual),
+          saldoPendiente: toDecimal(loan.saldoPendiente),
+        })),
+      });
+    }
+    return;
+  }
+
+  if (step === 'solicitante') {
+    const current = await tx.affiliate.findUnique({
+      where: { id: affiliateId },
+      select: { sexo: true, solicitudCount: true },
+    });
+
+    const parsed = parseDatosSolicitante(rawText);
+    const phoneOutcome = resolvePhoneOutcome(
+      parsed.telefono,
+      current?.solicitudCount ?? 0
+    );
+
+    const updateData: Prisma.AffiliateUpdateInput = {
+      umfControl: parsed.umfControl,
+      direccion: parsed.direccion,
+      colonia: parsed.colonia,
+      cp: parsed.cp,
+      municipio: parsed.municipio,
+      entidad: parsed.entidad,
+      correo: parsed.correo,
+      telefono: phoneOutcome.telefono,
+      phoneStatus: phoneOutcome.phoneStatus,
+      solicitanteStatus: RecordStatus.PROCESADO,
+    };
+
+    if (!current?.sexo && parsed.sexo) {
+      updateData.sexo = parsed.sexo;
+    }
+
+    await tx.affiliate.update({
+      where: { id: affiliateId },
+      data: updateData,
+    });
+    return;
+  }
+
+  // step === 'concepto'
+  const parsed = parseDetalleConcepto(rawText);
+  await tx.affiliate.update({
+    where: { id: affiliateId },
+    data: {
+      liquidezEfectiva: toDecimal(parsed.liquidezEfectiva),
+      percepcionesActuales: toDecimal(parsed.percepcionesActuales),
+      capacidadActualPct: toDecimal(parsed.capacidadActualPct),
+      conceptoStatus: RecordStatus.PROCESADO,
+    },
+  });
+}
+
+export async function saveBatchCapturePage(
+  batchId: number,
+  step: CaptureStep,
+  entries: CaptureEntryInput[]
+) {
+  const batch = await prisma.databaseBatch.findUnique({
+    where: { id: batchId },
+    select: { id: true },
+  });
+
+  if (!batch) {
+    throw new HttpError(404, 'Base de datos no encontrada.');
+  }
+
+  // Filtrar solo filas con texto no vacío (permitir filas vacías).
+  const nonEmptyEntries = entries
+    .map((entry) => {
+      const normalized = normalizeRawText(entry.rawText);
+      return {
+        affiliateId: entry.affiliateId,
+        rawText: entry.rawText.trim(),
+        normalized,
+        hash: normalized ? hashNormalizedText(normalized) : '',
+      };
+    })
+    .filter((entry) => entry.normalized.length > 0);
+
+  const ignoredEmptyCount = entries.length - nonEmptyEntries.length;
+
+  if (nonEmptyEntries.length === 0) {
+    return {
+      savedCount: 0,
+      ignoredEmptyCount,
+      savedIds: [] as number[],
+      message: 'No se recibieron textos nuevos para guardar.',
+    };
+  }
+
+  // Validar que no se repita affiliateId en el mismo payload
+  const seenAffiliateIds = new Set<number>();
+  for (const entry of nonEmptyEntries) {
+    if (seenAffiliateIds.has(entry.affiliateId)) {
+      throw new HttpError(
+        400,
+        `El affiliateId ${entry.affiliateId} aparece repetido en la solicitud.`
+      );
+    }
+    seenAffiliateIds.add(entry.affiliateId);
+  }
+
+  // Verificar que todos los affiliateId pertenezcan a este lote
+  const targetAffiliates = await prisma.affiliate.findMany({
+    where: {
+      batchId,
+      id: { in: Array.from(seenAffiliateIds) },
+    },
+    select: { id: true },
+  });
+
+  if (targetAffiliates.length !== seenAffiliateIds.size) {
+    throw new HttpError(
+      400,
+      'Uno o más registros no pertenecen a la base de datos indicada.'
+    );
+  }
+
+  const { rawField, hashField } = STEP_FIELDS[step];
+  const conflictMap = new Map<number, string>();
+
+  // 1) Detectar duplicados dentro de la misma página
+  const hashToAffiliateIds = new Map<string, number[]>();
+  for (const entry of nonEmptyEntries) {
+    const group = hashToAffiliateIds.get(entry.hash) ?? [];
+    group.push(entry.affiliateId);
+    hashToAffiliateIds.set(entry.hash, group);
+  }
+
+  for (const group of hashToAffiliateIds.values()) {
+    if (group.length > 1) {
+      for (const affiliateId of group) {
+        const others = group.filter((id) => id !== affiliateId).join(', ');
+        conflictMap.set(
+          affiliateId,
+          `Texto duplicado en la misma página (coincide con ID ${others}).`
+        );
+      }
+    }
+  }
+
+  // 2) Detectar duplicados contra otros registros del mismo batchId en PostgreSQL
+  const hashes = Array.from(hashToAffiliateIds.keys());
+  const existingMatches = await prisma.affiliate.findMany({
+    where: {
+      batchId,
+      [hashField]: { in: hashes },
+    } as Prisma.AffiliateWhereInput,
+    select: {
+      id: true,
+      [hashField]: true,
+    } as Prisma.AffiliateSelect,
+  });
+
+  for (const match of existingMatches) {
+    const existingId = Number(match.id);
+    const existingHash = (match as Record<string, unknown>)[hashField];
+    if (typeof existingHash !== 'string') {
+      continue;
+    }
+
+    const submittingIds = hashToAffiliateIds.get(existingHash) ?? [];
+    for (const affiliateId of submittingIds) {
+      if (existingId !== affiliateId && !conflictMap.has(affiliateId)) {
+        conflictMap.set(
+          affiliateId,
+          `Texto ya guardado en otro registro del mismo lote (ID ${existingId}).`
+        );
+      }
+    }
+  }
+
+  if (conflictMap.size > 0) {
+    const conflicts: CaptureConflict[] = Array.from(conflictMap.entries()).map(
+      ([affiliateId, reason]) => ({ affiliateId, reason })
+    );
+    return {
+      hasConflicts: true as const,
+      conflicts,
+    };
+  }
+
+  // 3) Guardar atómicamente texto crudo y hash SHA-256
+  await prisma.$transaction(async (tx) => {
+    for (const entry of nonEmptyEntries) {
+      await tx.affiliate.update({
+        where: { id: entry.affiliateId },
+        data: {
+          [rawField]: entry.rawText,
+          [hashField]: entry.hash,
+        } as Prisma.AffiliateUpdateInput,
+      });
+
+      await onCaptureSaved(tx, step, entry.affiliateId, entry.rawText);
+    }
+  });
+
+  return {
+    hasConflicts: false as const,
+    savedCount: nonEmptyEntries.length,
+    ignoredEmptyCount,
+    savedIds: nonEmptyEntries.map((entry) => entry.affiliateId),
+  };
+}

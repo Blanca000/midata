@@ -1,0 +1,357 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carga de Excel — Portal Financiero</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#184BA1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#064298',
+        'primary-active': '#002D6E',
+        'primary-container': '#EDF0FF',
+        'on-primary-container': '#001944',
+        'background': '#EEEEEE',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-subtle': '#F7F7F7',
+        'on-surface-muted': '#555F6F',
+        'border-subtle': '#C6C6C6',
+        'placeholder': '#8D8D8D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-row-surface': '#F3CBC8',
+        'error-row-accent': '#B54223',
+        'error-row-text': '#8C2D14',
+        'warning': '#A96721',
+        'warning-surface': '#F9ECDF',
+        'warning-text': '#7C450A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'title-sm': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <main class="min-h-[1024px] w-full bg-background py-gutter-xl px-page-margin" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="w-full max-w-[1120px] mx-auto flex flex-col gap-gutter-lg">
+
+      <!-- Zona superior: Carga de archivo Excel -->
+      <section aria-label="Carga de archivo Excel">
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <!-- COMPONENT: typography-headline -->
+              <h1 data-component-id="typography-headline" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Carga de archivo Excel</h1>
+              <!-- COMPONENT: typography-body -->
+              <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted">Sube la plantilla con los datos de afiliados para validar su estructura antes de continuar.</p>
+            </div>
+            <div id="file-status-badge" class="inline-flex items-center gap-gutter-sm bg-primary-container text-on-primary-container px-gutter-md py-gutter-xs rounded border border-border-subtle/60">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">description</span>
+              <span id="loaded-filename" class="font-body text-label-sm" data-design-text-token="label-sm">padron_afiliados_dic2026.xlsx</span>
+            </div>
+          </header>
+
+          <div id="dropzone" class="border-2 border-dashed border-border-subtle rounded-md bg-surface-subtle/60 px-gutter-xl py-gutter-lg flex flex-col items-center justify-center text-center gap-gutter-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[32px] text-primary" aria-hidden="true">upload_file</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <p class="font-body text-title-sm text-on-surface" data-design-text-token="title-sm">Arrastra y suelta tu archivo Excel aquí</p>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Formatos admitidos: .xlsx, .xls, .csv (máx. 10 MB)</p>
+            </div>
+            <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" aria-label="Seleccionar archivo Excel">
+            <div class="pt-gutter-xs">
+              <button id="select-file-btn" type="button" class="inline-flex items-center justify-center gap-gutter-sm bg-surface text-primary border border-primary hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                <span class="font-body text-label-lg" data-design-text-token="label-lg">Seleccionar archivo</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Zona inferior: Tabla de vista previa en tarjeta blanca -->
+      <section aria-label="Vista previa de datos cargados">
+        <!-- COMPONENT: card-action -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden flex flex-col">
+          <header class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface">
+            <div class="flex items-center gap-gutter-sm">
+              <h2 class="font-body text-title-sm text-on-surface" data-design-text-token="title-sm">Vista previa de datos cargados</h2>
+            </div>
+            <span id="total-records-label" class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">64 registros detectados</span>
+          </header>
+
+          <!-- COMPONENT: table-interactive -->
+          <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="w-full overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-subtle border-b border-border-subtle">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                    <span data-design-text-token="label-md">NSS</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                    <span data-design-text-token="label-md">CURP</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                    <span data-design-text-token="label-md">Apellido Paterno</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                    <span data-design-text-token="label-md">Apellido Materno</span>
+                  </th>
+                  <th scope="col" class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                    <span data-design-text-token="label-md">Nombre</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="preview-tbody" class="divide-y divide-border-subtle bg-surface">
+                <!-- Filas renderizadas por JS (20 por página) -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- SLOT: actions / pagination-navigation -->
+          <footer class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-t border-border-subtle bg-surface">
+            <!-- Izquierda: Paginación de 20 en 20 -->
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <span id="pagination-summary" class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">Mostrando 1–20 de 64 registros</span>
+              <nav aria-label="Paginación de vista previa" class="inline-flex items-center gap-gutter-xs">
+                <button id="prev-page-btn" type="button" aria-label="Página anterior" disabled class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                </button>
+                <div id="page-numbers" class="inline-flex items-center gap-gutter-xs"></div>
+                <button id="next-page-btn" type="button" aria-label="Página siguiente" class="inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+                </button>
+              </nav>
+            </div>
+
+            <!-- Derecha: Botón principal Siguiente -->
+            <!-- COMPONENT: button-primary -->
+            <button id="next-step-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer">
+              <span class="font-body text-label-lg" data-design-text-token="label-lg">Siguiente</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </button>
+          </footer>
+        </article>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var baseRecords = [
+        { nss: '42987612345', curp: 'GOML850314HDFRRL09', paterno: 'González', materno: 'Mendoza', nombre: 'Luis Alberto' },
+        { nss: '15897430218', curp: 'ROHA910722MNLGZN04', paterno: 'Rodríguez', materno: 'Hernández', nombre: 'Ana Sofía' },
+        { nss: '33019482716', curp: 'MAVC781105HJCBRN02', paterno: 'Martínez', materno: 'Vázquez', nombre: 'Carlos Eduardo' },
+        { nss: '71928374650', curp: 'LOPE880219MDFRRS07', paterno: 'López', materno: 'Pérez', nombre: 'María Fernanda' },
+        { nss: '54829103847', curp: 'SAGA930930HGTLRN01', paterno: 'Sánchez', materno: 'García', nombre: 'Alejandro' },
+        { nss: '62019485732', curp: 'RATG820412MVERRN05', paterno: 'Ramírez', materno: 'Torres', nombre: 'Gabriela' },
+        { nss: '83910294857', curp: 'FLDJ950618HBCMRN08', paterno: 'Flores', materno: 'Díaz', nombre: 'Jorge Iván' },
+        { nss: '19283746501', curp: 'CRMR871203MSLPZN03', paterno: 'Cruz', materno: 'Morales', nombre: 'Rosa Elena' },
+        { nss: '27481920384', curp: 'MOJR900125HPBLRN06', paterno: 'Moreno', materno: 'Jiménez', nombre: 'Ricardo' },
+        { nss: '90817263549', curp: 'HECV840811MYUCRN02', paterno: 'Herrera', materno: 'Castro', nombre: 'Valeria' },
+        { nss: '48291038475', curp: 'MEOR920507HDFVRN04', paterno: 'Medina', materno: 'Ortiz', nombre: 'Raúl Arturo' },
+        { nss: '61728394056', curp: 'VAGL891019MJCLRN09', paterno: 'Vargas', materno: 'Gutiérrez', nombre: 'Lucía' },
+        { nss: '37482910293', curp: 'CARS860328HCHLRN01', paterno: 'Castillo', materno: 'Reyes', nombre: 'Sergio Daniel' },
+        { nss: '59102938471', curp: 'MEND940714MNLVRN07', paterno: 'Méndez', materno: 'Navarro', nombre: 'Diana Laura' },
+        { nss: '82736451920', curp: 'AGRU810902HGTOZN05', paterno: 'Aguilar', materno: 'Ruiz', nombre: 'Ulises' },
+        { nss: '14725836904', curp: 'DELP961121MDFRRN03', paterno: 'Delgado', materno: 'Luna', nombre: 'Patricia' },
+        { nss: '25836914702', curp: 'RIVE830609HQRORN08', paterno: 'Ríos', materno: 'Vega', nombre: 'Ernesto' },
+        { nss: '36914725803', curp: 'SILC900417MTAMRN02', paterno: 'Silva', materno: 'Cortés', nombre: 'Claudia' },
+        { nss: '74185296309', curp: 'ORME870823HSINRN06', paterno: 'Ortega', materno: 'Mejía', nombre: 'Miguel Ángel' },
+        { nss: '85296374108', curp: 'DOCH950210MCOARN04', paterno: 'Domínguez', materno: 'Chávez', nombre: 'Héctor' }
+      ];
+
+      var allRecords = [];
+      for (var i = 0; i < 64; i++) {
+        var src = baseRecords[i % baseRecords.length];
+        var suffix = String(10 + i).slice(-2);
+        allRecords.push({
+          nss: src.nss.slice(0, 9) + suffix,
+          curp: src.curp.slice(0, 16) + suffix,
+          paterno: src.paterno,
+          materno: src.materno,
+          nombre: src.nombre
+        });
+      }
+
+      var pageSize = 20;
+      var currentPage = 1;
+      var totalPages = Math.ceil(allRecords.length / pageSize);
+
+      var tbody = document.getElementById('preview-tbody');
+      var summary = document.getElementById('pagination-summary');
+      var pageNumbers = document.getElementById('page-numbers');
+      var prevBtn = document.getElementById('prev-page-btn');
+      var nextBtn = document.getElementById('next-page-btn');
+      var fileInput = document.getElementById('excel-file-input');
+      var selectFileBtn = document.getElementById('select-file-btn');
+      var dropzone = document.getElementById('dropzone');
+      var loadedFilename = document.getElementById('loaded-filename');
+
+      function renderTable() {
+        var start = (currentPage - 1) * pageSize;
+        var end = Math.min(start + pageSize, allRecords.length);
+        var slice = allRecords.slice(start, end);
+
+        tbody.innerHTML = '';
+        slice.forEach(function (row) {
+          var tr = document.createElement('tr');
+          tr.className = 'hover:bg-surface-subtle transition-colors duration-state-change ease-state-change';
+
+          var cells = [
+            { text: row.nss, mono: true },
+            { text: row.curp, mono: true },
+            { text: row.paterno, mono: false },
+            { text: row.materno, mono: false },
+            { text: row.nombre, mono: false }
+          ];
+
+          cells.forEach(function (cell) {
+            var td = document.createElement('td');
+            td.className = cell.mono
+              ? 'px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface tabular-nums whitespace-nowrap'
+              : 'px-gutter-md py-gutter-sm font-body text-body-md text-on-surface whitespace-nowrap';
+            var span = document.createElement('span');
+            span.setAttribute('data-design-text-token', cell.mono ? 'mono-sm' : 'body-md');
+            span.textContent = cell.text;
+            td.appendChild(span);
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+
+        summary.textContent = 'Mostrando ' + (start + 1) + '–' + end + ' de ' + allRecords.length + ' registros';
+        prevBtn.disabled = currentPage === 1;
+        nextBtn.disabled = currentPage === totalPages;
+
+        pageNumbers.innerHTML = '';
+        for (var p = 1; p <= totalPages; p++) {
+          (function (pageNum) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            var isActive = pageNum === currentPage;
+            btn.className = isActive
+              ? 'inline-flex items-center justify-center w-8 h-8 rounded bg-primary text-on-primary font-body text-label-sm tabular-nums cursor-pointer'
+              : 'inline-flex items-center justify-center w-8 h-8 rounded border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-label-sm tabular-nums transition-colors duration-state-change ease-state-change cursor-pointer';
+            btn.setAttribute('aria-label', 'Página ' + pageNum);
+            if (isActive) btn.setAttribute('aria-current', 'page');
+            btn.textContent = String(pageNum);
+            btn.addEventListener('click', function () {
+              currentPage = pageNum;
+              renderTable();
+            });
+            pageNumbers.appendChild(btn);
+          })(p);
+        }
+      }
+
+      prevBtn.addEventListener('click', function () {
+        if (currentPage > 1) {
+          currentPage--;
+          renderTable();
+        }
+      });
+
+      nextBtn.addEventListener('click', function () {
+        if (currentPage < totalPages) {
+          currentPage++;
+          renderTable();
+        }
+      });
+
+      if (selectFileBtn && fileInput) {
+        selectFileBtn.addEventListener('click', function () {
+          fileInput.click();
+        });
+        fileInput.addEventListener('change', function (e) {
+          if (e.target.files && e.target.files[0]) {
+            loadedFilename.textContent = e.target.files[0].name;
+          }
+        });
+      }
+
+      if (dropzone) {
+        dropzone.addEventListener('dragover', function (e) {
+          e.preventDefault();
+          dropzone.classList.add('border-primary', 'bg-primary-container/40');
+        });
+        dropzone.addEventListener('dragleave', function () {
+          dropzone.classList.remove('border-primary', 'bg-primary-container/40');
+        });
+        dropzone.addEventListener('drop', function (e) {
+          e.preventDefault();
+          dropzone.classList.remove('border-primary', 'bg-primary-container/40');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            loadedFilename.textContent = e.dataTransfer.files[0].name;
+          }
+        });
+      }
+
+      renderTable();
+    })();
+  </script>
+
+
+</body></html>
