@@ -62,6 +62,11 @@ async function onCaptureSaved(
   rawText: string
 ): Promise<void> {
   if (step === 'afiliado') {
+    const existing = await tx.affiliate.findUnique({
+      where: { id: affiliateId },
+      select: { nss: true },
+    });
+
     const parsed = parseDatosAfiliado(rawText);
 
     const updateData: Prisma.AffiliateUpdateInput = {
@@ -74,7 +79,9 @@ async function onCaptureSaved(
       afiliadoStatus: RecordStatus.PROCESADO,
     };
 
-    if (parsed.nss) {
+    // Preservar siempre el NSS válido de 11 dígitos ya cargado desde el Excel.
+    const existingNss = existing?.nss?.trim() ?? '';
+    if (!/^\d{11}$/.test(existingNss) && parsed.nss) {
       updateData.nss = parsed.nss;
     }
     if (parsed.apellidoPaterno) {

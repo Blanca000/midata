@@ -7,6 +7,7 @@ import {
   CaptureEntryPayload,
   CaptureSaveResponse,
   CaptureStep,
+  LoanItem,
   PaginatedAffiliatesResponse,
   PaginatedRecordsResponse,
   RecordsFilter,
@@ -94,6 +95,13 @@ export class BatchService {
     return this.http.patch<UpdatePhoneResponse>(
       `${API_CONFIG.baseUrl}/affiliates/${affiliateId}/phone`,
       { telefono }
+    );
+  }
+
+  updateLoanImporte(loanId: number, importePrestamo: number) {
+    return this.http.patch<LoanItem & { affiliateId: number }>(
+      `${API_CONFIG.baseUrl}/affiliates/loans/${loanId}`,
+      { importePrestamo }
     );
   }
 

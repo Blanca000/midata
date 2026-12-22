@@ -226,17 +226,17 @@
                 @if (showUrlColumns()) {
                   <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
                     @if (row.linkCurp) {
-                      <a
-                        [href]="row.linkCurp"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change"
+                      <button
+                        type="button"
+                        (click)="copyCurpLink(row.id, row.linkCurp)"
+                        [attr.aria-label]="'Copiar link CURP para registro ' + row.id"
+                        class="inline-flex items-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer"
                       >
                         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
-                          open_in_new
+                          {{ copiedRowId() === row.id ? 'check' : 'content_copy' }}
                         </span>
-                        <span>Abrir CURP</span>
-                      </a>
+                        <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar CURP' }}</span>
+                      </button>
                     } @else {
                       <span
                         aria-disabled="true"
@@ -367,7 +367,7 @@
 
     <aside
       aria-label="Detalle del afiliado"
-      class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-[540px] bg-surface border-l border-border-subtle shadow-xl flex flex-col"
+      class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-[620px] bg-surface border-l border-border-subtle shadow-xl flex flex-col"
     >
       <header
         class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface"
@@ -491,7 +491,65 @@
                         {{ loan.fechaAlta | date: 'dd/MM/yyyy' : 'UTC' }}
                       </td>
                       <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
-                        {{ formatCurrency(loan.importePrestamo) }}
+                        @if (editingLoanId() === loan.id) {
+                          <div class="inline-flex flex-col items-end gap-gutter-xs">
+                            <div class="inline-flex items-center gap-gutter-xs">
+                              <input
+                                type="text"
+                                inputmode="decimal"
+                                [attr.aria-label]="'Editar importe préstamo ' + (idx + 1)"
+                                [ngModel]="loanAmountDraft()"
+                                (ngModelChange)="loanAmountDraft.set($event)"
+                                (keydown.enter)="saveLoanAmount(loan)"
+                                (keydown.escape)="cancelEditLoanAmount()"
+                                [disabled]="savingLoanId() === loan.id"
+                                class="w-28 bg-surface text-on-surface border border-primary rounded px-gutter-xs py-0.5 font-mono text-mono-sm text-right focus:outline-none focus:ring-1 focus:ring-primary"
+                              />
+                              <button
+                                type="button"
+                                aria-label="Guardar importe préstamo"
+                                [disabled]="savingLoanId() === loan.id"
+                                (click)="saveLoanAmount(loan)"
+                                class="inline-flex items-center justify-center w-6 h-6 rounded bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-60 cursor-pointer"
+                              >
+                                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">
+                                  check
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Cancelar edición"
+                                [disabled]="savingLoanId() === loan.id"
+                                (click)="cancelEditLoanAmount()"
+                                class="inline-flex items-center justify-center w-6 h-6 rounded border border-border-subtle bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle disabled:opacity-60 cursor-pointer"
+                              >
+                                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">
+                                  close
+                                </span>
+                              </button>
+                            </div>
+                            @if (loanAmountError()) {
+                              <span class="font-body text-[11px] text-error-row-text">
+                                {{ loanAmountError() }}
+                              </span>
+                            }
+                          </div>
+                        } @else {
+                          <button
+                            type="button"
+                            title="Clic para editar importe"
+                            (click)="startEditLoanAmount(loan)"
+                            class="inline-flex items-center gap-gutter-xs rounded px-gutter-xs py-0.5 hover:bg-primary-container hover:text-primary transition-colors duration-state-change ease-state-change cursor-pointer group"
+                          >
+                            <span>{{ formatCurrency(loan.importePrestamo) }}</span>
+                            <span
+                              class="material-symbols-outlined text-[14px] text-text-secondary group-hover:text-primary"
+                              aria-hidden="true"
+                            >
+                              edit
+                            </span>
+                          </button>
+                        }
                       </td>
                       <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
                         {{ formatCurrency(loan.descuentoMensual) }}

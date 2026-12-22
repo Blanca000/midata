@@ -19,3 +19,12 @@ export const updatePhoneSchema = z.object({
 });
 
 export type UpdatePhoneInput = z.infer<typeof updatePhoneSchema>;
+
+export const updateLoanAmountSchema = z.object({
+  importePrestamo: z.coerce
+    .number({ invalid_type_error: 'Ingresa un importe numérico válido.' })
+    .finite('El importe debe ser un número válido.')
+    .min(0, 'El importe préstamo no puede ser negativo.'),
+});
+
+export type UpdateLoanAmountInput = z.infer<typeof updateLoanAmountSchema>;

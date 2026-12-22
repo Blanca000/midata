@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
 import { HttpError } from '../../middlewares/error.middleware';
 import {
   recordsFilterSchema,
+  updateLoanAmountSchema,
   updatePhoneSchema,
 } from './affiliates.schema';
 import {
@@ -10,6 +11,7 @@ import {
   getAffiliateDetailById,
   listBatchRecords,
   updateAffiliatePhone,
+  updateLoanImporte,
 } from './affiliates.service';
 
 export async function listBatchRecordsController(
@@ -119,6 +121,30 @@ export async function exportBatchController(
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     res.setHeader('Content-Length', String(buffer.length));
     res.status(200).send(buffer);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateLoanImporteController(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const loanId = Number(req.params.loanId);
+    if (!Number.isInteger(loanId) || loanId <= 0) {
+      throw new HttpError(400, 'ID de préstamo inválido.');
+    }
+
+    const parsed = updateLoanAmountSchema.safeParse(req.body);
+    if (!parsed.success) {
+      next(parsed.error);
+      return;
+    }
+
+    const loan = await updateLoanImporte(loanId, parsed.data.importePrestamo);
+    res.status(200).json(loan);
   } catch (error) {
     next(error);
   }

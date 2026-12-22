@@ -89,7 +89,7 @@ describe('parseDatosAfiliado', () => {
       <html><body>
         <table>
           <tr><td colspan="4">DATOS AFILIADO</td></tr>
-          <tr><td>NSS:</td><td>123456789/0</td><td>Apellido Paterno:</td><td>PE&Ntilde;A</td></tr>
+          <tr><td>NSS:</td><td>0123456789/0</td><td>Apellido Paterno:</td><td>PE&Ntilde;A</td></tr>
           <tr><td>Apellido Materno:</td><td>G&Oacute;MEZ</td><td>Nombre(s):</td><td>MAR&Iacute;A</td></tr>
         </table>
         <table>
@@ -132,6 +132,32 @@ describe('parseDatosAfiliado', () => {
     expect(parsed.loans[0].importePrestamo).toBe(10000);
     expect(parsed.loans[0].descuentoMensual).toBe(500);
     expect(parsed.loans[0].saldoPendiente).toBe(8500);
+  });
+
+  it('recovers full 11-digit NSS from hidden inputs when visible cell drops 10th digit (SISTRAP bug)', () => {
+    const htmlWithHidden = `
+      <html><body>
+        <form>
+          <input type="hidden" name="nss" value="3381628363">
+          <input type="hidden" name="verificador" value="5">
+          <table>
+            <tr><td colspan="4">DATOS AFILIADO</td></tr>
+            <tr><td>NSS:</td><td>338162836/5</td></tr>
+          </table>
+        </form>
+      </body></html>
+    `;
+    expect(parseDatosAfiliado(htmlWithHidden).nss).toBe('33816283635');
+
+    const htmlTruncatedOnly = `
+      <html><body>
+        <table>
+          <tr><td colspan="4">DATOS AFILIADO</td></tr>
+          <tr><td>NSS:</td><td>338162836/5</td></tr>
+        </table>
+      </body></html>
+    `;
+    expect(parseDatosAfiliado(htmlTruncatedOnly).nss).toBeNull();
   });
 });
 

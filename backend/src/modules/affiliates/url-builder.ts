@@ -21,7 +21,11 @@ export function buildAffiliateLinks(
   affiliate: AffiliateLinkSource,
   step: CaptureStep
 ): AffiliateStepLinks {
-  const nss11 = affiliate.nss.trim();
+  const cleanedNss = affiliate.nss.replace(/[\s\-/]/g, '');
+  const nss11 =
+    cleanedNss.length > 0 && cleanedNss.length < 11
+      ? cleanedNss.padStart(11, '0')
+      : cleanedNss;
   const nss10 = nss11.slice(0, 10);
   const verificador = nss11.slice(10, 11);
   const curp = affiliate.curp?.trim() ?? '';
@@ -58,21 +62,13 @@ export function buildAffiliateLinks(
       `${SISTRAP_BASE}/ts_tscu0014_1.do?idSolicitud=${encIdSol}` +
       `&nss=${encNss10}&verificador=${encVerif}` +
       `&urlRetornoCGCU0054=cgcu0054.do?do=consultaPago` +
-      `&parmsht=0,0,0,0,1,1,0,1,nss,${encNss10},${encVerif},%20,` +
-      `&indPagoEspecial=0&indLaudo=0&indIndemGlobal=0&indNomina=1&indPago=0` +
-      `&indSolicitudesPension=1&indPrestamosIMSS=0&indPrestamosFinancieros=1` +
-      `&indGastosFunerarios=0&fechaInicial=&fechaFinal=&selectPrestamo=` +
-      `&curp=&radio=nss`;
+      `&parmsht=0,0,0,0,1,1,0,1,nss,${encNss10},${encVerif},%20,`;
 
     const linkCurp = curp
       ? `${SISTRAP_BASE}/ts_tscu0014_1.do?idSolicitud=${encIdSol}` +
         `&nss=${encNss10}&verificador=${encVerif}` +
         `&urlRetornoCGCU0054=cgcu0054.do?do=consultaPago` +
-        `&parmsht=0,0,0,0,1,1,0,1,curp,${encNss10},${encVerif},${encodeURIComponent(curp)},` +
-        `&indPagoEspecial=0&indLaudo=0&indIndemGlobal=0&indNomina=1&indPago=0` +
-        `&indSolicitudesPension=1&indPrestamosIMSS=0&indPrestamosFinancieros=1` +
-        `&indGastosFunerarios=0&fechaInicial=&fechaFinal=&selectPrestamo=` +
-        `&curp=${encodeURIComponent(curp)}&radio=curp`
+        `&parmsht=0,0,0,0,1,1,0,1,curp,${encNss10},${encVerif},${encodeURIComponent(curp)},`
       : null;
 
     return { linkNss, linkCurp };
@@ -97,26 +93,18 @@ export function buildAffiliateLinks(
   const linkNss =
     `${SISTRAP_BASE}/cgcu0059.do?do=consultarConceptoNomina` +
     `&nss=${encNss11}&idPago=${encIdPago}&historicoTramite=true&radio=nss` +
-    `&indPagoEspecial=0&indLaudo=0&indIndemGlobal=0` +
+    `&indPagoEspecial=&indLaudo=&indIndemGlobal=` +
     `&idPeriodo=${encIdPeriodo}&idGrupoFamiliar=${encIdGrupo}&indPago=0` +
     `&urlRetornoCGCU0054=cgcu0054.do?do=consultaPago` +
-    `&parmsht=0,0,0,0,1,1,0,1,nss,${encNss10},${encVerif},%20,` +
-    `&indNomina=1&indSolicitudesPension=1&indPrestamosIMSS=0` +
-    `&indPrestamosFinancieros=1&indGastosFunerarios=0` +
-    `&fechaInicial=&fechaFinal=&selectPrestamo=&idSolicitud=&curp=` +
-    `&verificador=${encVerif}`;
+    `&parmsht=0,0,0,0,1,1,0,1,0,nss,${encNss10},${encVerif},%20,`;
 
   const linkCurp = curp
     ? `${SISTRAP_BASE}/cgcu0059.do?do=consultarConceptoNomina` +
       `&nss=${encNss11}&idPago=${encIdPago}&historicoTramite=true&radio=curp` +
-      `&indPagoEspecial=0&indLaudo=0&indIndemGlobal=0` +
+      `&indPagoEspecial=&indLaudo=&indIndemGlobal=` +
       `&idPeriodo=${encIdPeriodo}&idGrupoFamiliar=${encIdGrupo}&indPago=0` +
       `&urlRetornoCGCU0054=cgcu0054.do?do=consultaPago` +
-      `&parmsht=0,0,0,0,1,1,0,1,0,curp,${encNss10},${encVerif},${encodeURIComponent(curp)},` +
-      `&indNomina=1&indSolicitudesPension=1&indPrestamosIMSS=0` +
-      `&indPrestamosFinancieros=1&indGastosFunerarios=0` +
-      `&fechaInicial=&fechaFinal=&selectPrestamo=&idSolicitud=` +
-      `&curp=${encodeURIComponent(curp)}&verificador=${encVerif}`
+      `&parmsht=0,0,0,0,1,1,0,1,0,curp,${encNss10},${encVerif},${encodeURIComponent(curp)},`
     : null;
 
   return { linkNss, linkCurp };

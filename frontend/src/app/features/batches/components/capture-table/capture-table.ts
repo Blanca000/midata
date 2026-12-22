@@ -17,6 +17,7 @@ import {
   PaginationMeta,
 } from '../../../../core/models/batch.model';
 import { BatchService } from '../../../../core/services/batch.service';
+import { copyToClipboard } from '../../../../shared/utils/clipboard.util';
 
 const PAGE_SIZE = 20;
 
@@ -41,6 +42,8 @@ export class CaptureTable implements OnInit {
   // Estado por fila (página actual)
   readonly draftTexts = signal<Record<number, string>>({});
   readonly errorReasons = signal<Record<number, string>>({});
+  readonly copiedRowId = signal<number | null>(null);
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
@@ -125,6 +128,22 @@ export class CaptureTable implements OnInit {
 
   getRowError(affiliateId: number): string | null {
     return this.errorReasons()[affiliateId] ?? null;
+  }
+
+  async copyCurpLink(affiliateId: number, url: string): Promise<void> {
+    const ok = await copyToClipboard(url);
+    if (!ok) {
+      return;
+    }
+    this.copiedRowId.set(affiliateId);
+    if (this.copiedTimer) {
+      clearTimeout(this.copiedTimer);
+    }
+    this.copiedTimer = setTimeout(() => {
+      if (this.copiedRowId() === affiliateId) {
+        this.copiedRowId.set(null);
+      }
+    }, 1500);
   }
 
   goToPage(page: number): void {

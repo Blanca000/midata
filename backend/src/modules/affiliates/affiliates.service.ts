@@ -264,6 +264,40 @@ export async function updateAffiliatePhone(
   };
 }
 
+export async function updateLoanImporte(
+  loanId: number,
+  importePrestamo: number
+) {
+  const existing = await prisma.loan.findUnique({
+    where: { id: loanId },
+    select: { id: true, affiliateId: true },
+  });
+
+  if (!existing) {
+    throw new HttpError(404, 'Préstamo no encontrado.');
+  }
+
+  const rounded = Number(importePrestamo.toFixed(2));
+  const updated = await prisma.loan.update({
+    where: { id: loanId },
+    data: {
+      importePrestamo: new Prisma.Decimal(rounded.toFixed(2)),
+    },
+  });
+
+  return {
+    id: updated.id,
+    affiliateId: updated.affiliateId,
+    financiera: updated.financiera,
+    contrato: updated.contrato,
+    estado: updated.estado,
+    fechaAlta: updated.fechaAlta.toISOString(),
+    importePrestamo: Number(updated.importePrestamo),
+    descuentoMensual: Number(updated.descuentoMensual),
+    saldoPendiente: Number(updated.saldoPendiente),
+  };
+}
+
 function sanitizeFileName(name: string): string {
   const cleaned = name
     .normalize('NFD')

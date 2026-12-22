@@ -73,9 +73,9 @@
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               Link CURP
             </th>
-            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+            <!-- <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               Link NSS
-            </th>
+            </th> -->
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               Pegar Aquí
             </th>
@@ -86,23 +86,23 @@
               ID
             </th>
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
-              Nombre
+              Nombre Completo
             </th>
-            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+            <!-- <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               Apellido Paterno
             </th>
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               Apellido Materno
-            </th>
+            </th> -->
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               NSS
             </th>
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               CURP
             </th>
-            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+            <!-- <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               Link NSS
-            </th>
+            </th> -->
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
               Link CURP
             </th>
@@ -162,7 +162,7 @@
                   {{ getFullName(row) }}
                 </td>
               } @else {
-                <td
+                <!-- <td
                   [class]="
                     hasRowError(row.id)
                       ? 'px-gutter-sm py-gutter-xs font-body text-body-md whitespace-nowrap text-error-row-text'
@@ -188,7 +188,8 @@
                   "
                 >
                   {{ row.apellidoMaterno || '—' }}
-                </td>
+                </td> -->
+                {{ getFullName(row) }}
               }
 
               <td
@@ -216,21 +217,21 @@
                 <!-- Datos Afiliado: Link CURP primero, luego Link NSS -->
                 <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
                   @if (row.linkCurp) {
-                    <a
-                      [href]="row.linkCurp"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      (click)="copyCurpLink(row.id, row.linkCurp)"
+                      [attr.aria-label]="'Copiar link CURP para registro ' + row.id"
                       [class]="
                         hasRowError(row.id)
-                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
-                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer'
+                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer'
                       "
                     >
                       <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
-                        open_in_new
+                        {{ copiedRowId() === row.id ? 'check' : 'content_copy' }}
                       </span>
-                      <span>Abrir CURP</span>
-                    </a>
+                      <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar CURP' }}</span>
+                    </button>
                   } @else {
                     <span
                       aria-disabled="true"
@@ -241,7 +242,7 @@
                   }
                 </td>
 
-                <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
+                <!-- <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
                   @if (row.linkNss) {
                     <a
                       [href]="row.linkNss"
@@ -266,10 +267,10 @@
                       S/D
                     </span>
                   }
-                </td>
+                </td> -->
               } @else {
                 <!-- Datos Solicitante y Detalle Concepto: Link NSS primero, luego Link CURP -->
-                <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
+                <!-- <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
                   @if (row.linkNss) {
                     <a
                       [href]="row.linkNss"
@@ -294,25 +295,25 @@
                       S/D
                     </span>
                   }
-                </td>
+                </td> -->
 
                 <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
                   @if (row.linkCurp) {
-                    <a
-                      [href]="row.linkCurp"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      (click)="copyCurpLink(row.id, row.linkCurp)"
+                      [attr.aria-label]="'Copiar link CURP para registro ' + row.id"
                       [class]="
                         hasRowError(row.id)
-                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
-                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change'
+                          ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer'
+                          : 'inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer'
                       "
                     >
                       <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
-                        open_in_new
+                        {{ copiedRowId() === row.id ? 'check' : 'content_copy' }}
                       </span>
-                      <span>Abrir CURP</span>
-                    </a>
+                      <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar CURP' }}</span>
+                    </button>
                   } @else {
                     <span
                       aria-disabled="true"

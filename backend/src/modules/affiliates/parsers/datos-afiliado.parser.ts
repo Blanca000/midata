@@ -59,10 +59,24 @@ function cleanCellText(value: string): string {
 
 function normalizeNss(raw: string): string | null {
   const cleaned = raw.replace(/[\s\-/]/g, '');
-  if (!cleaned) {
+  if (!cleaned || !/^\d+$/.test(cleaned)) {
     return null;
   }
   return cleaned.length < 11 ? cleaned.padStart(11, '0') : cleaned;
+}
+
+/**
+ * Normaliza un NSS proveniente de una celda visible "XXXXXXXXXX/D".
+ * Si SISTRAP truncó el penúltimo dígito (9 dígitos antes de "/"), no se rellena con "0"
+ * porque produciría un NSS corrupto (ej. "338162836/5" -> "03381628365").
+ */
+function normalizeVisibleNss(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (/^\d{1,9}\/\d$/.test(trimmed)) {
+    return null;
+  }
+  const normalized = normalizeNss(trimmed);
+  return normalized && normalized.length === 11 ? normalized : null;
 }
 
 function parseDdMmYyyy(raw: string): Date | null {
@@ -110,6 +124,17 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
     loans: [],
   };
 
+  let visibleNss: string | null = null;
+  let nominaNss: string | null = null;
+
+  // Fuentes confiables para NSS completo de 11 dígitos: inputs ocultos del formulario
+  const hiddenNssRaw = $('input[name="nss"]').first().attr('value')?.trim() ?? '';
+  const hiddenVerifRaw =
+    $('input[name="verificador"]').first().attr('value')?.trim() ?? '';
+  if (/^\d{1,10}$/.test(hiddenNssRaw) && /^\d$/.test(hiddenVerifRaw)) {
+    result.nss = `${hiddenNssRaw.padStart(10, '0')}${hiddenVerifRaw}`;
+  }
+
   // 1) Sección DATOS AFILIADO (tabla interna que contiene la cabecera DATOS AFILIADO)
   $('table').each((_, tbl) => {
     const $tbl = $(tbl);
@@ -131,8 +156,8 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
           continue;
         }
 
-        if (label === 'NSS' && !result.nss) {
-          result.nss = normalizeNss(value);
+        if (label === 'NSS' && !visibleNss) {
+          visibleNss = normalizeVisibleNss(value);
         } else if (label === 'APELLIDO PATERNO' && !result.apellidoPaterno) {
           result.apellidoPaterno = value;
         } else if (label === 'APELLIDO MATERNO' && !result.apellidoMaterno) {
@@ -181,7 +206,7 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
 
     if (match) {
       result.latestIdPago = match[1].trim() || null;
-      // match[2] es datoNss
+      nominaNss = normalizeNss(match[2].trim());
       result.latestIdPeriodo = match[3].trim() || null;
       result.latestIdGrupoFamiliar = match[4].trim() || null;
     }
@@ -309,6 +334,10 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
       });
     }
   });
+
+  if (!result.nss) {
+    result.nss = nominaNss ?? visibleNss;
+  }
 
   return result;
 }

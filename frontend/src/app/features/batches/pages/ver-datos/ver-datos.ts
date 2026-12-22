@@ -15,10 +15,12 @@ import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import {
   AffiliateRecordItem,
   BatchPhoneCounts,
+  LoanItem,
   PaginationMeta,
   RecordsFilter,
 } from '../../../../core/models/batch.model';
 import { BatchService } from '../../../../core/services/batch.service';
+import { copyToClipboard } from '../../../../shared/utils/clipboard.util';
 
 const PAGE_SIZE = 20;
 
@@ -75,6 +77,12 @@ export class VerDatos implements OnInit {
 
   // Panel lateral deslizante
   readonly selectedRecord = signal<AffiliateRecordItem | null>(null);
+  readonly editingLoanId = signal<number | null>(null);
+  readonly loanAmountDraft = signal<string>('');
+  readonly savingLoanId = signal<number | null>(null);
+  readonly loanAmountError = signal<string | null>(null);
+  readonly copiedRowId = signal<number | null>(null);
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly showUrlColumns = computed(
     () => this.activeFilter() === 'pendientes_url'
@@ -226,6 +234,22 @@ export class VerDatos implements OnInit {
     return this.rowErrors()[affiliateId] ?? null;
   }
 
+  async copyCurpLink(affiliateId: number, url: string): Promise<void> {
+    const ok = await copyToClipboard(url);
+    if (!ok) {
+      return;
+    }
+    this.copiedRowId.set(affiliateId);
+    if (this.copiedTimer) {
+      clearTimeout(this.copiedTimer);
+    }
+    this.copiedTimer = setTimeout(() => {
+      if (this.copiedRowId() === affiliateId) {
+        this.copiedRowId.set(null);
+      }
+    }, 1500);
+  }
+
   savePhone(row: AffiliateRecordItem): void {
     const rawValue = this.getPhoneDraft(row.id).trim();
     if (!rawValue) {
@@ -314,10 +338,117 @@ export class VerDatos implements OnInit {
 
   openDetail(row: AffiliateRecordItem): void {
     this.selectedRecord.set(row);
+    this.cancelEditLoanAmount();
   }
 
   closeDetail(): void {
     this.selectedRecord.set(null);
+    this.cancelEditLoanAmount();
+  }
+
+  startEditLoanAmount(loan: LoanItem): void {
+    this.editingLoanId.set(loan.id);
+    this.loanAmountDraft.set(loan.importePrestamo.toFixed(2));
+    this.loanAmountError.set(null);
+  }
+
+  cancelEditLoanAmount(): void {
+    this.editingLoanId.set(null);
+    this.loanAmountDraft.set('');
+    this.loanAmountError.set(null);
+  }
+
+  saveLoanAmount(loan: LoanItem): void {
+    if (this.savingLoanId() === loan.id) {
+      return;
+    }
+
+    const parsed = this.parseCurrencyInput(this.loanAmountDraft());
+    if (parsed === null || parsed < 0) {
+      this.loanAmountError.set('Ingresa un importe numérico válido (>= 0).');
+      return;
+    }
+
+    this.savingLoanId.set(loan.id);
+    this.loanAmountError.set(null);
+
+    this.batchService
+      .updateLoanImporte(loan.id, parsed)
+      .pipe(finalize(() => this.savingLoanId.set(null)))
+      .subscribe({
+        next: (updatedLoan) => {
+          // Actualizar en el panel lateral
+          const currentDetail = this.selectedRecord();
+          if (currentDetail && currentDetail.id === updatedLoan.affiliateId) {
+            this.selectedRecord.set({
+              ...currentDetail,
+              loans: currentDetail.loans.map((item) =>
+                item.id === updatedLoan.id
+                  ? { ...item, importePrestamo: updatedLoan.importePrestamo }
+                  : item
+              ),
+            });
+          }
+
+          // Actualizar también en la lista en memoria
+          this.records.update((list) =>
+            list.map((record) =>
+              record.id === updatedLoan.affiliateId
+                ? {
+                    ...record,
+                    loans: record.loans.map((item) =>
+                      item.id === updatedLoan.id
+                        ? { ...item, importePrestamo: updatedLoan.importePrestamo }
+                        : item
+                    ),
+                  }
+                : record
+            )
+          );
+
+          this.cancelEditLoanAmount();
+        },
+        error: (err: unknown) => {
+          const message =
+            err instanceof HttpErrorResponse &&
+            typeof err.error?.message === 'string'
+              ? err.error.message
+              : 'No se pudo actualizar el importe del préstamo.';
+          this.loanAmountError.set(message);
+        },
+      });
+  }
+
+  private parseCurrencyInput(raw: string): number | null {
+    const cleaned = raw.trim().replace(/[$\s]/g, '');
+    if (!cleaned) {
+      return null;
+    }
+
+    const lastDot = cleaned.lastIndexOf('.');
+    const lastComma = cleaned.lastIndexOf(',');
+    let normalized = cleaned;
+
+    if (lastDot !== -1 && lastComma !== -1) {
+      if (lastComma > lastDot) {
+        normalized = cleaned.replace(/\./g, '').replace(',', '.');
+      } else {
+        normalized = cleaned.replace(/,/g, '');
+      }
+    } else if (lastComma !== -1) {
+      const digitsAfter = cleaned.length - lastComma - 1;
+      normalized =
+        digitsAfter <= 2
+          ? cleaned.replace(',', '.')
+          : cleaned.replace(/,/g, '');
+    }
+
+    if (!/^\d+(\.\d+)?$/.test(normalized)) {
+      return null;
+    }
+
+    const value = Number.parseFloat(normalized);
+    return Number.isFinite(value) ? Number(value.toFixed(2)) : null;
   }
 
   goToPage(page: number): void {
