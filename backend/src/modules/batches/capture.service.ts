@@ -64,7 +64,13 @@ async function onCaptureSaved(
   if (step === 'afiliado') {
     const existing = await tx.affiliate.findUnique({
       where: { id: affiliateId },
-      select: { nss: true },
+      select: {
+        nss: true,
+        solicitanteStatus: true,
+        conceptoStatus: true,
+        phoneStatus: true,
+        telefono: true,
+      },
     });
 
     const parsed = parseDatosAfiliado(rawText);
@@ -109,9 +115,21 @@ async function onCaptureSaved(
       updateData.solicitanteStatus = RecordStatus.SIN_DATOS;
       updateData.phoneStatus = PhoneStatus.SIN_TELEFONO_NI_URL;
       updateData.telefono = 'S/D';
+    } else if (existing?.solicitanteStatus === RecordStatus.SIN_DATOS) {
+      // Al volver a pegar un HTML que ahora sí tiene solicitudes, reabrir el estado
+      updateData.solicitanteStatus = RecordStatus.PENDIENTE;
+      if (
+        existing.phoneStatus === PhoneStatus.SIN_TELEFONO_NI_URL &&
+        existing.telefono === 'S/D'
+      ) {
+        updateData.telefono = null;
+      }
     }
     if (parsed.conceptoStatus === RecordStatus.SIN_DATOS) {
       updateData.conceptoStatus = RecordStatus.SIN_DATOS;
+    } else if (existing?.conceptoStatus === RecordStatus.SIN_DATOS) {
+      // Al volver a pegar un HTML que ahora sí tiene nómina, reabrir el estado
+      updateData.conceptoStatus = RecordStatus.PENDIENTE;
     }
 
     await tx.affiliate.update({
@@ -218,10 +236,12 @@ export async function saveBatchCapturePage(
 
   if (nonEmptyEntries.length === 0) {
     return {
+      hasConflicts: false as const,
       savedCount: 0,
+      createdCount: 0,
+      updatedCount: 0,
       ignoredEmptyCount,
       savedIds: [] as number[],
-      message: 'No se recibieron textos nuevos para guardar.',
     };
   }
 
@@ -237,13 +257,18 @@ export async function saveBatchCapturePage(
     seenAffiliateIds.add(entry.affiliateId);
   }
 
-  // Verificar que todos los affiliateId pertenezcan a este lote
+  const { rawField, hashField } = STEP_FIELDS[step];
+
+  // Verificar que todos los affiliateId pertenezcan a este lote y saber cuáles ya tenían datos
   const targetAffiliates = await prisma.affiliate.findMany({
     where: {
       batchId,
       id: { in: Array.from(seenAffiliateIds) },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      [hashField]: true,
+    } as Prisma.AffiliateSelect,
   });
 
   if (targetAffiliates.length !== seenAffiliateIds.size) {
@@ -253,7 +278,15 @@ export async function saveBatchCapturePage(
     );
   }
 
-  const { rawField, hashField } = STEP_FIELDS[step];
+  let updatedCount = 0;
+  for (const target of targetAffiliates) {
+    const previousHash = (target as Record<string, unknown>)[hashField];
+    if (typeof previousHash === 'string' && previousHash.length > 0) {
+      updatedCount++;
+    }
+  }
+  const createdCount = nonEmptyEntries.length - updatedCount;
+
   const conflictMap = new Map<number, string>();
 
   // 1) Detectar duplicados dentro de la misma página
@@ -335,6 +368,8 @@ export async function saveBatchCapturePage(
   return {
     hasConflicts: false as const,
     savedCount: nonEmptyEntries.length,
+    createdCount,
+    updatedCount,
     ignoredEmptyCount,
     savedIds: nonEmptyEntries.map((entry) => entry.affiliateId),
   };

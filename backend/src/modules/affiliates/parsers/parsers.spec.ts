@@ -210,6 +210,59 @@ describe('parseDatosSolicitante', () => {
       phoneStatus: PhoneStatus.PENDIENTE_CON_URL,
     });
   });
+
+  it('separates all tabular SISTRAP columns including entidad and telefono', () => {
+    const tabularWithPhone =
+      'Datos del Solicitante\n' +
+      'Apellido Paterno:\tApellido Materno:\tNombre(s):\n' +
+      'ELIZONDO\tVERA\tERNESTO\n' +
+      'Sexo:\t \tUMF Control:\n' +
+      'MASCULINO\t\t28 - UMF 28 Monterrey\n' +
+      'Dirección ( Calle - Número Exterior - Número Interior ):\n' +
+      'GABRIEL RUIZ 624\n' +
+      'Colonia:\tCódigo Postal:\tDelegación o Municipio:\n' +
+      'LOMAS DEL ROBLE\t66450\tSAN NICOLÁS DE LOS GARZA\n' +
+      'Entidad:\t \tTeléfono:\n' +
+      'NUEVO LEÓN\t \t(81) 80102534\n' +
+      'Correo electrónico:';
+
+    const parsed = parseDatosSolicitante(tabularWithPhone);
+    expect(parsed.sexo).toBe('MASCULINO');
+    expect(parsed.umfControl).toBe('28 - UMF 28 Monterrey');
+    expect(parsed.direccion).toBe('GABRIEL RUIZ 624');
+    expect(parsed.colonia).toBe('LOMAS DEL ROBLE');
+    expect(parsed.cp).toBe('66450');
+    expect(parsed.municipio).toBe('SAN NICOLÁS DE LOS GARZA');
+    expect(parsed.entidad).toBe('NUEVO LEÓN');
+    expect(parsed.telefono).toBe('(81) 80102534');
+    expect(parsed.correo).toBeNull();
+
+    const tabularWithNA =
+      'Datos del Solicitante\n' +
+      'Apellido Paterno:\tApellido Materno:\tNombre(s):\n' +
+      'GARZA\tSOTELO\tDAGOBERTO\n' +
+      'Sexo:\t \tUMF Control:\n' +
+      'MASCULINO\t\tN/A\n' +
+      'Dirección ( Calle - Número Exterior - Número Interior ):\n' +
+      'PRIV. 16 DE SEPTIEMBRE 301 B\n' +
+      'Colonia:\tCódigo Postal:\tDelegación o Municipio:\n' +
+      'INDEPENDENCIA\t64720\tMONTERREY\n' +
+      'Entidad:\t \tTeléfono:\n' +
+      'NUEVO LEÓN\t \tN/A\n' +
+      'Correo electrónico:';
+
+    const parsedNA = parseDatosSolicitante(tabularWithNA);
+    expect(parsedNA.umfControl).toBeNull();
+    expect(parsedNA.colonia).toBe('INDEPENDENCIA');
+    expect(parsedNA.cp).toBe('64720');
+    expect(parsedNA.municipio).toBe('MONTERREY');
+    expect(parsedNA.entidad).toBe('NUEVO LEÓN');
+    expect(parsedNA.telefono).toBeNull();
+    expect(resolvePhoneOutcome(parsedNA.telefono, 1)).toEqual({
+      telefono: 'S/D',
+      phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL,
+    });
+  });
 });
 
 describe('parseDetalleConcepto', () => {

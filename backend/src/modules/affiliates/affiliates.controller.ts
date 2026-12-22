@@ -2,11 +2,13 @@ import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
 import { HttpError } from '../../middlewares/error.middleware';
 import {
+  exportTypeSchema,
   recordsFilterSchema,
   updateLoanAmountSchema,
   updatePhoneSchema,
 } from './affiliates.schema';
 import {
+  exportBatchContactsToExcel,
   exportBatchToExcel,
   getAffiliateDetailById,
   listBatchRecords,
@@ -112,7 +114,19 @@ export async function exportBatchController(
       throw new HttpError(400, 'ID de lote inválido.');
     }
 
-    const { buffer, fileName } = await exportBatchToExcel(batchId);
+    const rawType = req.query.type ?? 'full';
+    const parsedType = exportTypeSchema.safeParse(rawType);
+    if (!parsedType.success) {
+      throw new HttpError(
+        400,
+        'Tipo de exportación inválido. Valores permitidos: full, contacts.'
+      );
+    }
+
+    const { buffer, fileName } =
+      parsedType.data === 'contacts'
+        ? await exportBatchContactsToExcel(batchId)
+        : await exportBatchToExcel(batchId);
 
     res.setHeader(
       'Content-Type',

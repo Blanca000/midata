@@ -143,6 +143,8 @@ export interface CaptureConflict {
 
 export interface CaptureSaveResponse {
   savedCount: number;
+  createdCount?: number;
+  updatedCount?: number;
   ignoredEmptyCount: number;
   savedIds: number[];
   message: string;

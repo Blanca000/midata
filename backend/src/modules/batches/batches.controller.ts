@@ -157,16 +157,30 @@ export async function saveBatchCaptureController(
       return;
     }
 
+    let message = 'No se enviaron textos para guardar en esta página.';
+    if (result.savedCount > 0) {
+      if (result.updatedCount === result.savedCount) {
+        message =
+          result.updatedCount === 1
+            ? 'Se actualizó 1 registro correctamente.'
+            : `Se actualizaron ${result.updatedCount} registros correctamente.`;
+      } else if (result.createdCount === result.savedCount) {
+        message =
+          result.createdCount === 1
+            ? 'Se guardó 1 registro correctamente.'
+            : `Se guardaron ${result.createdCount} registros correctamente.`;
+      } else {
+        message = `Se procesaron ${result.savedCount} registros (${result.createdCount} nuevos, ${result.updatedCount} actualizados).`;
+      }
+    }
+
     res.status(200).json({
       savedCount: result.savedCount,
+      createdCount: result.createdCount,
+      updatedCount: result.updatedCount,
       ignoredEmptyCount: result.ignoredEmptyCount,
       savedIds: result.savedIds,
-      message:
-        result.savedCount > 0
-          ? result.savedCount === 1
-            ? 'Se guardó 1 registro correctamente.'
-            : `Se guardaron ${result.savedCount} registros correctamente.`
-          : 'No se enviaron textos para guardar en esta página.',
+      message,
     });
   } catch (error) {
     next(error);

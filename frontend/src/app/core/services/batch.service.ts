@@ -105,8 +105,10 @@ export class BatchService {
     );
   }
 
-  exportBatchExcel(batchId: number) {
+  exportBatchExcel(batchId: number, type: 'full' | 'contacts' = 'full') {
+    const params = new HttpParams().set('type', type);
     return this.http.get(`${API_CONFIG.baseUrl}/batches/${batchId}/export`, {
+      params,
       observe: 'response',
       responseType: 'blob',
     });

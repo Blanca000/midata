@@ -28,3 +28,6 @@ export const updateLoanAmountSchema = z.object({
 });
 
 export type UpdateLoanAmountInput = z.infer<typeof updateLoanAmountSchema>;
+
+export const exportTypeSchema = z.enum(['full', 'contacts']);
+export type ExportType = z.infer<typeof exportTypeSchema>;

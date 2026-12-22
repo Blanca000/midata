@@ -19,7 +19,7 @@ export function createApp() {
       exposedHeaders: ['Content-Disposition'],
     })
   );
-  app.use(express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '25mb' }));
 
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes);

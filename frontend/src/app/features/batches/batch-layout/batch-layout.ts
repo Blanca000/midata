@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  ViewChild,
+  inject,
+  signal,
+} from '@angular/core';
 import {
   ActivatedRoute,
   RouterLink,
@@ -21,9 +29,12 @@ export class BatchLayout implements OnInit {
   private readonly batchService = inject(BatchService);
   private readonly authService = inject(AuthService);
 
+  @ViewChild('exportMenuRef') exportMenuRef?: ElementRef<HTMLElement>;
+
   readonly batchId = signal<number>(0);
   readonly batchName = signal<string>('');
   readonly isExporting = signal<boolean>(false);
+  readonly isExportMenuOpen = signal<boolean>(false);
   readonly actionNotice = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
 
@@ -43,8 +54,34 @@ export class BatchLayout implements OnInit {
     }
   }
 
-  onExportExcel(): void {
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.isExportMenuOpen()) {
+      return;
+    }
+    const container = this.exportMenuRef?.nativeElement;
+    if (container && !container.contains(event.target as Node)) {
+      this.isExportMenuOpen.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isExportMenuOpen()) {
+      this.isExportMenuOpen.set(false);
+    }
+  }
+
+  toggleExportMenu(): void {
+    if (this.isExporting() || !this.batchId()) {
+      return;
+    }
+    this.isExportMenuOpen.update((open) => !open);
+  }
+
+  onExportExcel(type: 'full' | 'contacts'): void {
     const id = this.batchId();
+    this.isExportMenuOpen.set(false);
     if (!id || this.isExporting()) {
       return;
     }
@@ -54,19 +91,25 @@ export class BatchLayout implements OnInit {
     this.actionNotice.set(null);
 
     this.batchService
-      .exportBatchExcel(id)
+      .exportBatchExcel(id, type)
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (response) => {
           const blob = response.body;
           if (!blob) {
-            this.showError('El servidor no devolvió contenido para el archivo Excel.');
+            this.showError(
+              'El servidor no devolvió contenido para el archivo Excel.'
+            );
             return;
           }
 
           const contentDisposition = response.headers.get('Content-Disposition');
+          const fallbackName =
+            type === 'contacts'
+              ? `lote_${id}_contactos.xlsx`
+              : `lote_${id}_export.xlsx`;
           const fileName =
-            this.extractFileName(contentDisposition) ?? `lote_${id}_export.xlsx`;
+            this.extractFileName(contentDisposition) ?? fallbackName;
 
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
@@ -81,7 +124,9 @@ export class BatchLayout implements OnInit {
         },
         error: (err: unknown) => {
           if (err instanceof HttpErrorResponse && err.status === 0) {
-            this.showError('No se pudo conectar con el servidor para exportar.');
+            this.showError(
+              'No se pudo conectar con el servidor para exportar.'
+            );
             return;
           }
           this.showError('Ocurrió un error al generar el archivo Excel.');
@@ -97,7 +142,9 @@ export class BatchLayout implements OnInit {
     if (!disposition) {
       return null;
     }
-    const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)"?/i);
+    const match = disposition.match(
+      /filename\*?=(?:UTF-8''|")?([^";\n]+)"?/i
+    );
     return match ? decodeURIComponent(match[1].trim()) : null;
   }
 

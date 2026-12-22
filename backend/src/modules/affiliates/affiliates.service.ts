@@ -3,6 +3,7 @@ import { PhoneStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { HttpError } from '../../middlewares/error.middleware';
 import { buildAffiliateLinks } from './url-builder';
+import { normalizeMexicanPhone } from './phone';
 import { RecordsFilter } from './affiliates.schema';
 
 export interface BatchPhoneCounts {
@@ -490,6 +491,100 @@ export async function exportBatchToExcel(batchId: number): Promise<{
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   const buffer = Buffer.from(arrayBuffer);
   const fileName = `${sanitizeFileName(batch.name)}_export.xlsx`;
+
+  return { buffer, fileName };
+}
+
+export async function exportBatchContactsToExcel(batchId: number): Promise<{
+  buffer: Buffer;
+  fileName: string;
+}> {
+  const batch = await prisma.databaseBatch.findUnique({
+    where: { id: batchId },
+    select: { id: true, name: true },
+  });
+
+  if (!batch) {
+    throw new HttpError(404, 'Base de datos no encontrada.');
+  }
+
+  const affiliates = await prisma.affiliate.findMany({
+    where: {
+      batchId,
+      telefono: { not: null },
+      phoneStatus: { not: PhoneStatus.SIN_TELEFONO_NI_URL },
+    },
+    orderBy: [{ id: 'asc' }],
+    select: {
+      curp: true,
+      apellidoPaterno: true,
+      apellidoMaterno: true,
+      nombre: true,
+      telefono: true,
+    },
+  });
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Portal Financiero MiData';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Contactos', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+
+  sheet.columns = [
+    { header: 'CURP', key: 'curp', width: 24, style: { numFmt: '@' } },
+    { header: 'Name', key: 'name', width: 42 },
+    { header: 'Phone', key: 'phone', width: 18, style: { numFmt: '@' } },
+  ];
+
+  const headerRow = sheet.getRow(1);
+  headerRow.height = 24;
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF184BA1' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF0F3575' } },
+      bottom: { style: 'thin', color: { argb: 'FF0F3575' } },
+      left: { style: 'thin', color: { argb: 'FF0F3575' } },
+      right: { style: 'thin', color: { argb: 'FF0F3575' } },
+    };
+  });
+
+  for (const affiliate of affiliates) {
+    const normalizedPhone = normalizeMexicanPhone(affiliate.telefono);
+    if (!normalizedPhone) {
+      continue;
+    }
+
+    const fullName = [
+      affiliate.apellidoPaterno,
+      affiliate.apellidoMaterno,
+      affiliate.nombre,
+    ]
+      .map((part) => part?.replace(/\s+/g, ' ').trim() ?? '')
+      .filter(Boolean)
+      .join(' ');
+
+    const row = sheet.addRow({
+      curp: affiliate.curp?.trim() ?? '',
+      name: fullName,
+      phone: String(normalizedPhone),
+    });
+    row.getCell(1).numFmt = '@';
+    const phoneCell = row.getCell(3);
+    phoneCell.value = String(normalizedPhone);
+    phoneCell.numFmt = '@';
+  }
+
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const fileName = `${sanitizeFileName(batch.name)}_contactos.xlsx`;
 
   return { buffer, fileName };
 }

@@ -30,19 +30,72 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-gutter-sm">
-        <button
-          type="button"
-          [disabled]="isExporting() || !batchId()"
-          (click)="onExportExcel()"
-          class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer"
-        >
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
-            download
-          </span>
-          <span class="font-body text-label-md">
-            {{ isExporting() ? 'Exportando...' : 'Exportar a Excel' }}
-          </span>
-        </button>
+        <div #exportMenuRef class="relative">
+          <button
+            type="button"
+            [disabled]="isExporting() || !batchId()"
+            [attr.aria-expanded]="isExportMenuOpen()"
+            aria-haspopup="menu"
+            (click)="toggleExportMenu()"
+            class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+              {{ isExporting() ? 'progress_activity' : 'download' }}
+            </span>
+            <span class="font-body text-label-md">
+              {{ isExporting() ? 'Exportando...' : 'Exportar a Excel' }}
+            </span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">
+              expand_more
+            </span>
+          </button>
+
+          @if (isExportMenuOpen()) {
+            <div
+              role="menu"
+              aria-label="Opciones de exportación a Excel"
+              class="absolute right-0 mt-1 w-64 bg-surface border border-border-subtle rounded-md shadow-lg py-gutter-xs z-50"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                (click)="onExportExcel('full')"
+                class="w-full text-left px-gutter-md py-gutter-sm hover:bg-surface-subtle flex items-center gap-gutter-sm transition-colors duration-state-change ease-state-change cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+                  table_view
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-body text-label-md text-on-surface">
+                    Exportar todo (Completo)
+                  </span>
+                  <span class="font-body text-label-sm text-text-secondary">
+                    Datos personales, nómina y préstamos
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                (click)="onExportExcel('contacts')"
+                class="w-full text-left px-gutter-md py-gutter-sm hover:bg-surface-subtle flex items-center gap-gutter-sm transition-colors duration-state-change ease-state-change cursor-pointer border-t border-border-subtle/50"
+              >
+                <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+                  contacts
+                </span>
+                <div class="flex flex-col">
+                  <span class="font-body text-label-md text-on-surface">
+                    Exportar WhatChimp
+                  </span>
+                  <span class="font-body text-label-sm text-text-secondary">
+                    Contactos válidos (formato 52...)
+                  </span>
+                </div>
+              </button>
+            </div>
+          }
+        </div>
 
         <a
           routerLink="ver-datos"
