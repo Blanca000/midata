@@ -1,22 +1,11 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
-}
-
-enum PhoneStatus {
-  CON_TELEFONO
-  PENDIENTE_CON_URL
-  SIN_TELEFONO_NI_URL
-}
-
-enum RecordStatus {
-  PENDIENTE
-  PROCESADO
-  SIN_DATOS
 }
 
 model User {
@@ -47,7 +36,7 @@ model Affiliate {
   batchId                 Int
   rowNumber               Int
   batch                   DatabaseBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  nss                     String       @db.Char(11)
+  nss                     String
   curp                    String?
   apellidoPaterno         String?
   apellidoMaterno         String?
@@ -63,27 +52,27 @@ model Affiliate {
   entidad                 String?
   correo                  String?
   telefono                String?
-  phoneStatus             PhoneStatus  @default(SIN_TELEFONO_NI_URL)
+  phoneStatus             String        @default("SIN_TELEFONO_NI_URL")
   tipoPension             String?
-  solicitudCount          Int          @default(0)
+  solicitudCount          Int           @default(0)
   firstIdSolicitud        String?
   latestIdPago            String?
   latestIdPeriodo         String?
   latestIdGrupoFamiliar   String?
-  liquidezEfectiva        Decimal?     @db.Decimal(14, 2)
-  percepcionesActuales    Decimal?     @db.Decimal(14, 2)
-  capacidadActualPct      Decimal?     @db.Decimal(6, 2)
-  rawDatosAfiliado        String?      @db.Text
+  liquidezEfectiva        Decimal?
+  percepcionesActuales    Decimal?
+  capacidadActualPct      Decimal?
+  rawDatosAfiliado        String?
   rawDatosAfiliadoHash    String?
-  rawDatosSolicitante     String?      @db.Text
+  rawDatosSolicitante     String?
   rawDatosSolicitanteHash String?
-  rawDetalleConcepto      String?      @db.Text
+  rawDetalleConcepto      String?
   rawDetalleConceptoHash  String?
-  afiliadoStatus          RecordStatus @default(PENDIENTE)
-  solicitanteStatus       RecordStatus @default(PENDIENTE)
-  conceptoStatus          RecordStatus @default(PENDIENTE)
-  createdAt               DateTime     @default(now())
-  updatedAt               DateTime     @updatedAt
+  afiliadoStatus          String        @default("PENDIENTE")
+  solicitanteStatus       String        @default("PENDIENTE")
+  conceptoStatus          String        @default("PENDIENTE")
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
   loans                   Loan[]
 
   @@unique([batchId, nss])
@@ -101,9 +90,9 @@ model Loan {
   contrato         String
   estado           String
   fechaAlta        DateTime
-  importePrestamo  Decimal   @db.Decimal(14, 2)
-  descuentoMensual Decimal   @db.Decimal(14, 2)
-  saldoPendiente   Decimal   @db.Decimal(14, 2)
+  importePrestamo  Decimal
+  descuentoMensual Decimal
+  saldoPendiente   Decimal
 
   @@index([affiliateId])
 }

@@ -1,7 +1,11 @@
 import crypto from 'crypto';
-import { PhoneStatus, Prisma, RecordStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { HttpError } from '../../middlewares/error.middleware';
+import {
+  PHONE_STATUS,
+  RECORD_STATUS,
+} from '../affiliates/status.constants';
 import { CaptureStep } from '../affiliates/url-builder';
 import { parseDatosAfiliado } from '../affiliates/parsers/datos-afiliado.parser';
 import {
@@ -82,7 +86,7 @@ async function onCaptureSaved(
       latestIdPago: parsed.latestIdPago,
       latestIdPeriodo: parsed.latestIdPeriodo,
       latestIdGrupoFamiliar: parsed.latestIdGrupoFamiliar,
-      afiliadoStatus: RecordStatus.PROCESADO,
+      afiliadoStatus: RECORD_STATUS.PROCESADO,
     };
 
     // Preservar siempre el NSS válido de 11 dígitos ya cargado desde el Excel.
@@ -112,24 +116,24 @@ async function onCaptureSaved(
       updateData.subdelegacion = parsed.subdelegacion;
     }
     if (parsed.solicitudCount === 0) {
-      updateData.solicitanteStatus = RecordStatus.SIN_DATOS;
-      updateData.phoneStatus = PhoneStatus.SIN_TELEFONO_NI_URL;
+      updateData.solicitanteStatus = RECORD_STATUS.SIN_DATOS;
+      updateData.phoneStatus = PHONE_STATUS.SIN_TELEFONO_NI_URL;
       updateData.telefono = 'S/D';
-    } else if (existing?.solicitanteStatus === RecordStatus.SIN_DATOS) {
+    } else if (existing?.solicitanteStatus === RECORD_STATUS.SIN_DATOS) {
       // Al volver a pegar un HTML que ahora sí tiene solicitudes, reabrir el estado
-      updateData.solicitanteStatus = RecordStatus.PENDIENTE;
+      updateData.solicitanteStatus = RECORD_STATUS.PENDIENTE;
       if (
-        existing.phoneStatus === PhoneStatus.SIN_TELEFONO_NI_URL &&
+        existing.phoneStatus === PHONE_STATUS.SIN_TELEFONO_NI_URL &&
         existing.telefono === 'S/D'
       ) {
         updateData.telefono = null;
       }
     }
-    if (parsed.conceptoStatus === RecordStatus.SIN_DATOS) {
-      updateData.conceptoStatus = RecordStatus.SIN_DATOS;
-    } else if (existing?.conceptoStatus === RecordStatus.SIN_DATOS) {
+    if (parsed.conceptoStatus === RECORD_STATUS.SIN_DATOS) {
+      updateData.conceptoStatus = RECORD_STATUS.SIN_DATOS;
+    } else if (existing?.conceptoStatus === RECORD_STATUS.SIN_DATOS) {
       // Al volver a pegar un HTML que ahora sí tiene nómina, reabrir el estado
-      updateData.conceptoStatus = RecordStatus.PENDIENTE;
+      updateData.conceptoStatus = RECORD_STATUS.PENDIENTE;
     }
 
     await tx.affiliate.update({
@@ -178,7 +182,7 @@ async function onCaptureSaved(
       correo: parsed.correo,
       telefono: phoneOutcome.telefono,
       phoneStatus: phoneOutcome.phoneStatus,
-      solicitanteStatus: RecordStatus.PROCESADO,
+      solicitanteStatus: RECORD_STATUS.PROCESADO,
     };
 
     if (!current?.sexo && parsed.sexo) {
@@ -200,7 +204,7 @@ async function onCaptureSaved(
       liquidezEfectiva: toDecimal(parsed.liquidezEfectiva),
       percepcionesActuales: toDecimal(parsed.percepcionesActuales),
       capacidadActualPct: toDecimal(parsed.capacidadActualPct),
-      conceptoStatus: RecordStatus.PROCESADO,
+      conceptoStatus: RECORD_STATUS.PROCESADO,
     },
   });
 }

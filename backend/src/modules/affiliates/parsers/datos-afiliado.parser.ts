@@ -1,5 +1,10 @@
 import * as cheerio from 'cheerio';
-import { PhoneStatus, RecordStatus } from '@prisma/client';
+import {
+  PHONE_STATUS,
+  PhoneStatus,
+  RECORD_STATUS,
+  RecordStatus,
+} from '../status.constants';
 import { normalizeText, parseAmount } from './amount';
 
 export interface ParsedLoan {
@@ -190,8 +195,8 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
       result.firstIdSolicitud = match[1].trim() || null;
     }
   } else {
-    result.solicitanteStatus = RecordStatus.SIN_DATOS;
-    result.phoneStatus = PhoneStatus.SIN_TELEFONO_NI_URL;
+    result.solicitanteStatus = RECORD_STATUS.SIN_DATOS;
+    result.phoneStatus = PHONE_STATUS.SIN_TELEFONO_NI_URL;
     result.telefono = 'S/D';
   }
 
@@ -233,7 +238,7 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
       }
     }
   } else {
-    result.conceptoStatus = RecordStatus.SIN_DATOS;
+    result.conceptoStatus = RECORD_STATUS.SIN_DATOS;
   }
 
   // 4) Sección PRÉSTAMOS OTORGADOS POR LAS INSTITUCIONES FINANCIERAS

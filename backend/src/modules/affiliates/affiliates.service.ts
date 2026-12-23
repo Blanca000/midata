@@ -1,7 +1,8 @@
 import ExcelJS from 'exceljs';
-import { PhoneStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { HttpError } from '../../middlewares/error.middleware';
+import { PHONE_STATUS } from './status.constants';
 import { buildAffiliateLinks } from './url-builder';
 import { normalizeMexicanPhone } from './phone';
 import {
@@ -39,13 +40,13 @@ export async function getBatchPhoneCounts(
   const [todos, pendientesUrl, sinTelefonoUrl, conTelefono] = await Promise.all([
     prisma.affiliate.count({ where: { batchId } }),
     prisma.affiliate.count({
-      where: { batchId, phoneStatus: PhoneStatus.PENDIENTE_CON_URL },
+      where: { batchId, phoneStatus: PHONE_STATUS.PENDIENTE_CON_URL },
     }),
     prisma.affiliate.count({
-      where: { batchId, phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL },
+      where: { batchId, phoneStatus: PHONE_STATUS.SIN_TELEFONO_NI_URL },
     }),
     prisma.affiliate.count({
-      where: { batchId, phoneStatus: PhoneStatus.CON_TELEFONO },
+      where: { batchId, phoneStatus: PHONE_STATUS.CON_TELEFONO },
     }),
   ]);
 
@@ -67,24 +68,24 @@ function buildFilterWhere(
 
   if (filter === 'sin_telefono_todos') {
     where.phoneStatus = {
-      in: [PhoneStatus.PENDIENTE_CON_URL, PhoneStatus.SIN_TELEFONO_NI_URL],
+      in: [PHONE_STATUS.PENDIENTE_CON_URL, PHONE_STATUS.SIN_TELEFONO_NI_URL],
     };
   } else if (filter === 'pendientes_url') {
-    where.phoneStatus = PhoneStatus.PENDIENTE_CON_URL;
+    where.phoneStatus = PHONE_STATUS.PENDIENTE_CON_URL;
   } else if (filter === 'sin_telefono_url') {
-    where.phoneStatus = PhoneStatus.SIN_TELEFONO_NI_URL;
+    where.phoneStatus = PHONE_STATUS.SIN_TELEFONO_NI_URL;
   } else if (filter === 'con_telefono') {
-    where.phoneStatus = PhoneStatus.CON_TELEFONO;
+    where.phoneStatus = PHONE_STATUS.CON_TELEFONO;
   }
 
   const trimmed = search.trim();
   if (trimmed) {
     const orConditions: Prisma.AffiliateWhereInput[] = [
-      { nss: { contains: trimmed, mode: 'insensitive' } },
-      { curp: { contains: trimmed, mode: 'insensitive' } },
-      { nombre: { contains: trimmed, mode: 'insensitive' } },
-      { apellidoPaterno: { contains: trimmed, mode: 'insensitive' } },
-      { apellidoMaterno: { contains: trimmed, mode: 'insensitive' } },
+      { nss: { contains: trimmed } },
+      { curp: { contains: trimmed } },
+      { nombre: { contains: trimmed } },
+      { apellidoPaterno: { contains: trimmed } },
+      { apellidoMaterno: { contains: trimmed } },
     ];
 
     const numericId = Number(trimmed);
@@ -98,9 +99,9 @@ function buildFilterWhere(
       orConditions.push({
         AND: tokens.map((token) => ({
           OR: [
-            { nombre: { contains: token, mode: 'insensitive' } },
-            { apellidoPaterno: { contains: token, mode: 'insensitive' } },
-            { apellidoMaterno: { contains: token, mode: 'insensitive' } },
+            { nombre: { contains: token } },
+            { apellidoPaterno: { contains: token } },
+            { apellidoMaterno: { contains: token } },
           ],
         })),
       });
@@ -253,8 +254,8 @@ export async function updateAffiliatePhone(
     data: {
       telefono: isSinDatos ? 'S/D' : trimmed,
       phoneStatus: isSinDatos
-        ? PhoneStatus.SIN_TELEFONO_NI_URL
-        : PhoneStatus.CON_TELEFONO,
+        ? PHONE_STATUS.SIN_TELEFONO_NI_URL
+        : PHONE_STATUS.CON_TELEFONO,
     },
     include: {
       loans: {
@@ -518,7 +519,7 @@ export async function exportBatchContactsToExcel(batchId: number): Promise<{
     where: {
       batchId,
       telefono: { not: null },
-      phoneStatus: { not: PhoneStatus.SIN_TELEFONO_NI_URL },
+      phoneStatus: { not: PHONE_STATUS.SIN_TELEFONO_NI_URL },
     },
     orderBy: [{ rowNumber: 'asc' }],
     select: {

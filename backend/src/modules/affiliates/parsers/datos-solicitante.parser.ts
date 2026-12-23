@@ -1,4 +1,4 @@
-import { PhoneStatus } from '@prisma/client';
+import { PHONE_STATUS, PhoneStatus } from '../status.constants';
 import { normalizeText } from './amount';
 
 export interface ParsedDatosSolicitante {
@@ -244,20 +244,20 @@ export function resolvePhoneOutcome(
   if (isValidPhone(rawPhone)) {
     return {
       telefono: rawPhone!.trim(),
-      phoneStatus: PhoneStatus.CON_TELEFONO,
+      phoneStatus: PHONE_STATUS.CON_TELEFONO,
     };
   }
 
   if (solicitudCount <= 1) {
     return {
       telefono: 'S/D',
-      phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL,
+      phoneStatus: PHONE_STATUS.SIN_TELEFONO_NI_URL,
     };
   }
 
   return {
     telefono: null,
-    phoneStatus: PhoneStatus.PENDIENTE_CON_URL,
+    phoneStatus: PHONE_STATUS.PENDIENTE_CON_URL,
   };
 }
 

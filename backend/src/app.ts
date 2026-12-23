@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env';
@@ -7,7 +9,11 @@ import { batchesRoutes } from './modules/batches/batches.routes';
 import { affiliatesRoutes } from './modules/affiliates/affiliates.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
 
-export function createApp() {
+export interface CreateAppOptions {
+  staticDir?: string;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
   const app = express();
 
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
@@ -25,6 +31,29 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/batches', batchesRoutes);
   app.use('/api/affiliates', affiliatesRoutes);
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ message: 'Ruta no encontrada.' });
+  });
+
+  if (options.staticDir) {
+    const resolvedStaticDir = path.resolve(options.staticDir);
+    const indexHtmlPath = path.join(resolvedStaticDir, 'index.html');
+
+    if (fs.existsSync(resolvedStaticDir)) {
+      app.use(express.static(resolvedStaticDir));
+
+      if (fs.existsSync(indexHtmlPath)) {
+        app.use((req, res, next) => {
+          if (req.method === 'GET' && !req.path.startsWith('/api')) {
+            res.sendFile(indexHtmlPath);
+            return;
+          }
+          next();
+        });
+      }
+    }
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ message: 'Ruta no encontrada.' });

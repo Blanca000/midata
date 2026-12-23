@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { PhoneStatus, RecordStatus } from '@prisma/client';
+import { PHONE_STATUS, RECORD_STATUS } from '../status.constants';
 import { parseAmount } from './amount';
 import {
   decodeLatin1OrUtf8,
@@ -120,11 +120,11 @@ describe('parseDatosAfiliado', () => {
 
     expect(parsed.solicitudCount).toBe(0);
     expect(parsed.firstIdSolicitud).toBeNull();
-    expect(parsed.solicitanteStatus).toBe(RecordStatus.SIN_DATOS);
-    expect(parsed.phoneStatus).toBe(PhoneStatus.SIN_TELEFONO_NI_URL);
+    expect(parsed.solicitanteStatus).toBe(RECORD_STATUS.SIN_DATOS);
+    expect(parsed.phoneStatus).toBe(PHONE_STATUS.SIN_TELEFONO_NI_URL);
     expect(parsed.telefono).toBe('S/D');
 
-    expect(parsed.conceptoStatus).toBe(RecordStatus.SIN_DATOS);
+    expect(parsed.conceptoStatus).toBe(RECORD_STATUS.SIN_DATOS);
     expect(parsed.latestIdPago).toBeNull();
 
     expect(parsed.loans).toHaveLength(1);
@@ -192,22 +192,22 @@ describe('parseDatosSolicitante', () => {
 
     expect(resolvePhoneOutcome(parsed.telefono, 1)).toEqual({
       telefono: '(81) 21815927',
-      phoneStatus: PhoneStatus.CON_TELEFONO,
+      phoneStatus: PHONE_STATUS.CON_TELEFONO,
     });
   });
 
   it('applies phone status rules when teléfono is missing', () => {
     expect(resolvePhoneOutcome(null, 0)).toEqual({
       telefono: 'S/D',
-      phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL,
+      phoneStatus: PHONE_STATUS.SIN_TELEFONO_NI_URL,
     });
     expect(resolvePhoneOutcome('   ', 1)).toEqual({
       telefono: 'S/D',
-      phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL,
+      phoneStatus: PHONE_STATUS.SIN_TELEFONO_NI_URL,
     });
     expect(resolvePhoneOutcome(null, 2)).toEqual({
       telefono: null,
-      phoneStatus: PhoneStatus.PENDIENTE_CON_URL,
+      phoneStatus: PHONE_STATUS.PENDIENTE_CON_URL,
     });
   });
 
@@ -260,7 +260,7 @@ describe('parseDatosSolicitante', () => {
     expect(parsedNA.telefono).toBeNull();
     expect(resolvePhoneOutcome(parsedNA.telefono, 1)).toEqual({
       telefono: 'S/D',
-      phoneStatus: PhoneStatus.SIN_TELEFONO_NI_URL,
+      phoneStatus: PHONE_STATUS.SIN_TELEFONO_NI_URL,
     });
   });
 });
