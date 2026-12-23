@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 import { configureEnv } from './env';
+import { getDataDir, readConfig, updateConfig } from './config-store';
 import { initPrisma } from './prisma';
 
 export interface BootstrapOptions {
@@ -18,11 +19,6 @@ export interface BootstrapResult {
   migrationsDir: string;
   migrationsApplied: string[];
   seededAdmin: boolean;
-}
-
-interface StoredConfig {
-  jwtSecret?: string;
-  [key: string]: unknown;
 }
 
 /**
@@ -118,31 +114,14 @@ function resolveJwtSecret(dataDir: string): string {
     return envSecret;
   }
 
-  const configPath = path.join(dataDir, 'config.json');
-  let config: StoredConfig = {};
-
-  if (fs.existsSync(configPath)) {
-    try {
-      const raw = fs.readFileSync(configPath, 'utf8');
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === 'object') {
-        config = parsed as StoredConfig;
-      }
-    } catch {
-      config = {};
-    }
-  }
+  const config = readConfig(dataDir);
 
   if (typeof config.jwtSecret === 'string' && config.jwtSecret.trim().length >= 16) {
     return config.jwtSecret.trim();
   }
 
   const generated = crypto.randomBytes(48).toString('hex');
-  const nextConfig: StoredConfig = {
-    ...config,
-    jwtSecret: generated,
-  };
-  fs.writeFileSync(configPath, JSON.stringify(nextConfig, null, 2), 'utf8');
+  updateConfig({ jwtSecret: generated }, dataDir);
   return generated;
 }
 
@@ -157,11 +136,7 @@ export async function bootstrap(
   options: BootstrapOptions = {}
 ): Promise<BootstrapResult> {
   // 1) Asegurar existencia de DATA_DIR y DATA_DIR/backups
-  const dataDir = path.resolve(
-    options.dataDir?.trim() ||
-      process.env.DATA_DIR?.trim() ||
-      path.resolve(__dirname, '../../data')
-  );
+  const dataDir = getDataDir(options.dataDir);
   const backupsDir = path.join(dataDir, 'backups');
 
   fs.mkdirSync(dataDir, { recursive: true });

@@ -14,13 +14,18 @@ export class HttpError extends Error {
 
 export function errorMiddleware(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): void {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(400).json({ message: 'El archivo excede el tamaño máximo permitido (10 MB).' });
+      const limitLabel = req.originalUrl.startsWith('/api/backups')
+        ? '200 MB'
+        : '10 MB';
+      res.status(400).json({
+        message: `El archivo excede el tamaño máximo permitido (${limitLabel}).`,
+      });
       return;
     }
     res.status(400).json({ message: `Error al subir el archivo: ${err.message}` });

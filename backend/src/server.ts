@@ -4,12 +4,14 @@ import { createApp } from './app';
 import { bootstrap } from './config/bootstrap';
 import { env } from './config/env';
 import { prisma } from './config/prisma';
+import { runAutoBackup } from './modules/backups/backups.service';
 
 export interface StartServerOptions {
   port?: number;
   dataDir?: string;
   staticDir?: string;
   migrationsDir?: string;
+  autoBackup?: boolean;
 }
 
 export interface StartedServer {
@@ -51,6 +53,12 @@ export async function startServer(
   };
 
   console.log(`Servidor backend escuchando en http://127.0.0.1:${resolvedPort}`);
+
+  if (options.autoBackup !== false) {
+    void runAutoBackup().catch((error) => {
+      console.error('Error inesperado al iniciar respaldo automático:', error);
+    });
+  }
 
   return { server, port: resolvedPort, shutdown };
 }

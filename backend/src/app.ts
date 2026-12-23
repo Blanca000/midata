@@ -7,6 +7,7 @@ import { healthRoutes } from './modules/health/health.routes';
 import { authRoutes } from './modules/auth/auth.routes';
 import { batchesRoutes } from './modules/batches/batches.routes';
 import { affiliatesRoutes } from './modules/affiliates/affiliates.routes';
+import { backupsRoutes } from './modules/backups/backups.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
 
 export interface CreateAppOptions {
@@ -31,6 +32,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/api/auth', authRoutes);
   app.use('/api/batches', batchesRoutes);
   app.use('/api/affiliates', affiliatesRoutes);
+  app.use('/api/backups', backupsRoutes);
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ message: 'Ruta no encontrada.' });
