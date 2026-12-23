@@ -6,6 +6,7 @@ import {
   listBatchRecordsController,
 } from '../affiliates/affiliates.controller';
 import {
+  deleteBatchController,
   getBatchByIdController,
   listBatchAffiliatesController,
   listBatchesController,
@@ -19,6 +20,7 @@ router.use(authMiddleware);
 router.get('/', listBatchesController);
 router.post('/upload', uploadExcelMiddleware.single('file'), uploadBatchController);
 router.get('/:batchId', getBatchByIdController);
+router.delete('/:batchId', deleteBatchController);
 router.get('/:batchId/affiliates', listBatchAffiliatesController);
 router.get('/:batchId/records', listBatchRecordsController);
 router.get('/:batchId/export', exportBatchController);

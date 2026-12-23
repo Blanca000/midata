@@ -36,6 +36,7 @@ export interface BatchDetail {
 export interface AffiliatePreviewItem {
   id: number;
   batchId: number;
+  rowNumber: number;
   nss: string;
   curp: string | null;
   apellidoPaterno: string | null;
@@ -65,6 +66,7 @@ export interface LoanItem {
 export interface AffiliateRecordItem {
   id: number;
   batchId: number;
+  rowNumber: number;
   nss: string;
   curp: string | null;
   apellidoPaterno: string | null;

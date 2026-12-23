@@ -2,15 +2,11 @@
   <!-- Cabecera fija blanca -->
   <header class="sticky top-0 z-30 w-full bg-surface border-b border-border-subtle">
     <div
-      class="w-full max-w-[1120px] mx-auto px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-md"
-    >
+      class="w-full max-w-[1120px] mx-auto px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-md">
       <app-brand-mark />
 
-      <button
-        type="button"
-        (click)="logout()"
-        class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer"
-      >
+      <button type="button" (click)="logout()"
+        class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
         <span class="font-body text-label-md">Cerrar sesión</span>
       </button>
@@ -18,9 +14,7 @@
   </header>
 
   <!-- Contenido principal -->
-  <main
-    class="flex-1 w-full max-w-[1120px] mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg"
-  >
+  <main class="flex-1 w-full max-w-[1120px] mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg">
     <!-- Encabezado de página -->
     <div class="flex flex-wrap items-center justify-between gap-gutter-md">
       <div class="flex flex-col gap-gutter-xs">
@@ -32,163 +26,206 @@
         </p>
       </div>
 
-      <button
-        type="button"
-        (click)="onNewBatch()"
-        class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer"
-      >
+      <button type="button" (click)="onNewBatch()"
+        class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded px-gutter-lg py-gutter-sm min-h-10 transition-colors duration-state-change ease-state-change cursor-pointer">
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
         <span class="font-body text-label-lg">Nueva Base de Datos</span>
       </button>
     </div>
+
+    @if (successMessage()) {
+    <div role="status"
+      class="flex items-center gap-gutter-sm bg-primary-container text-on-primary-container border border-primary/20 rounded px-gutter-md py-gutter-sm font-body text-label-sm">
+      <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+        check_circle
+      </span>
+      <span>{{ successMessage() }}</span>
+    </div>
+    }
 
     <!-- Barra de búsqueda discreta -->
     <div class="flex flex-wrap items-center justify-between gap-gutter-md">
       <div class="relative flex items-center w-full max-w-sm">
         <span
           class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-gutter-sm pointer-events-none"
-          aria-hidden="true"
-        >
+          aria-hidden="true">
           search
         </span>
-        <input
-          type="search"
-          placeholder="Buscar base de datos..."
-          aria-label="Buscar base de datos"
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-          class="w-full bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded pl-9 pr-gutter-md py-gutter-xs min-h-10 font-body text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-state-change ease-state-change"
-        />
+        <input type="search" placeholder="Buscar base de datos..." aria-label="Buscar base de datos"
+          [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)"
+          class="w-full bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded pl-9 pr-gutter-md py-gutter-xs min-h-10 font-body text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-state-change ease-state-change" />
       </div>
 
       @if (!isLoading() && !errorMessage()) {
-        <span class="font-body text-label-sm text-text-secondary tabular-nums">
-          {{ countLabel() }}
-        </span>
+      <span class="font-body text-label-sm text-text-secondary tabular-nums">
+        {{ countLabel() }}
+      </span>
       }
     </div>
 
     <!-- Tabla limpia dentro de tarjeta blanca -->
-    <article
-      class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden"
-    >
+    <article class="bg-surface text-on-surface border border-border-subtle rounded-md shadow-sm overflow-hidden">
       @if (isLoading()) {
-        <div class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted">
-          Cargando bases de datos...
-        </div>
+      <div class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted">
+        Cargando bases de datos...
+      </div>
       } @else if (errorMessage()) {
-        <div
-          class="px-gutter-lg py-gutter-xl flex flex-col items-center gap-gutter-md text-center"
-        >
-          <p class="font-body text-body-md text-error">{{ errorMessage() }}</p>
-          <button
-            type="button"
-            (click)="loadBatches()"
-            class="inline-flex items-center justify-center bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer"
-          >
-            Reintentar
-          </button>
-        </div>
+      <div class="px-gutter-lg py-gutter-xl flex flex-col items-center gap-gutter-md text-center">
+        <p class="font-body text-body-md text-error">{{ errorMessage() }}</p>
+        <button type="button" (click)="loadBatches()"
+          class="inline-flex items-center justify-center bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">
+          Reintentar
+        </button>
+      </div>
       } @else {
-        <div class="w-full overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead class="bg-surface-subtle border-b border-border-subtle">
-              <tr>
-                <th
-                  scope="col"
-                  class="px-gutter-lg py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
-                >
-                  Nombre de la BD
-                </th>
-                <th
-                  scope="col"
-                  class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
-                >
-                  Fecha de carga
-                </th>
-                <th
-                  scope="col"
-                  class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap"
-                >
-                  Total de registros
-                </th>
-                <th
-                  scope="col"
-                  class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap"
-                >
-                  Estado / Avance
-                </th>
-                <th
-                  scope="col"
-                  class="px-gutter-lg py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap"
-                >
-                  Acciones
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-border-subtle bg-surface">
-              @if (filteredBatches().length === 0) {
-                <tr>
-                  <td
-                    colspan="5"
-                    class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted"
-                  >
-                    @if (searchQuery().trim()) {
-                      No se encontraron bases de datos que coincidan con tu búsqueda.
-                    } @else {
-                      Aún no hay bases de datos registradas. Inicia una nueva carga desde
-                      <span class="font-medium text-on-surface">+ Nueva Base de Datos</span>.
-                    }
-                  </td>
-                </tr>
-              } @else {
-                @for (item of filteredBatches(); track item.id) {
-                  <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
-                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface whitespace-nowrap">
-                      <div class="flex items-center gap-gutter-sm">
-                        <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
-                          table_view
-                        </span>
-                        <span [title]="item.fileName">{{ item.name }}</span>
-                      </div>
-                    </td>
-                    <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-text-secondary tabular-nums whitespace-nowrap">
-                      {{ item.createdAt | date: 'dd/MM/yyyy' }}
-                    </td>
-                    <td class="px-gutter-md py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
-                      {{ item.totalRecords }}
-                    </td>
-                    <td class="px-gutter-md py-gutter-md whitespace-nowrap">
-                      @if (item.pendingPhones > 0) {
-                        <span
-                          class="inline-flex items-center rounded bg-warning-surface text-warning-text border border-warning/40 px-gutter-sm py-gutter-xs font-body text-label-sm"
-                        >
-                          {{ getStatusLabel(item) }}
-                        </span>
-                      } @else {
-                        <span
-                          class="inline-flex items-center rounded bg-primary-container text-on-primary-container border border-primary/20 px-gutter-sm py-gutter-xs font-body text-label-sm"
-                        >
-                          {{ getStatusLabel(item) }}
-                        </span>
-                      }
-                    </td>
-                    <td class="px-gutter-lg py-gutter-md whitespace-nowrap text-right">
-                      <button
-                        type="button"
-                        (click)="continueBatch(item.id)"
-                        class="inline-flex items-center justify-center bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-8 font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer"
-                      >
-                        Continuar
-                      </button>
-                    </td>
-                  </tr>
+      <div class="w-full overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-surface-subtle border-b border-border-subtle">
+            <tr>
+              <th scope="col"
+                class="px-gutter-lg py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                Nombre de la BD
+              </th>
+              <th scope="col"
+                class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                Fecha de carga
+              </th>
+              <th scope="col"
+                class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap">
+                Total de registros
+              </th>
+              <th scope="col"
+                class="px-gutter-md py-gutter-sm font-body text-label-md text-on-surface whitespace-nowrap">
+                Estado / Avance
+              </th>
+              <th scope="col"
+                class="px-gutter-lg py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap">
+                Acciones
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border-subtle bg-surface">
+            @if (filteredBatches().length === 0) {
+            <tr>
+              <td colspan="5"
+                class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-muted">
+                @if (searchQuery().trim()) {
+                No se encontraron bases de datos que coincidan con tu búsqueda.
+                } @else {
+                Aún no hay bases de datos registradas. Inicia una nueva carga desde
+                <span class="font-medium text-on-surface">+ Nueva Base de Datos</span>.
                 }
-              }
-            </tbody>
-          </table>
-        </div>
+              </td>
+            </tr>
+            } @else {
+            @for (item of filteredBatches(); track item.id) {
+            <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+              <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface whitespace-nowrap">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                    table_view
+                  </span>
+                  <span [title]="item.fileName">{{ item.name }}</span>
+                </div>
+              </td>
+              <td
+                class="px-gutter-md py-gutter-md font-mono text-mono-sm text-text-secondary tabular-nums whitespace-nowrap">
+                {{ item.createdAt | date: 'dd/MM/yyyy' }}
+              </td>
+              <td
+                class="px-gutter-md py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                {{ item.totalRecords }}
+              </td>
+              <td class="px-gutter-md py-gutter-md whitespace-nowrap">
+                @if (item.pendingPhones > 0) {
+                <span
+                  class="inline-flex items-center rounded bg-warning-surface text-warning-text border border-warning/40 px-gutter-sm py-gutter-xs font-body text-label-sm">
+                  {{ getStatusLabel(item) }}
+                </span>
+                } @else {
+                <span
+                  class="inline-flex items-center rounded bg-primary-container text-on-primary-container border border-primary/20 px-gutter-sm py-gutter-xs font-body text-label-sm">
+                  {{ getStatusLabel(item) }}
+                </span>
+                }
+              </td>
+              <td class="px-gutter-lg py-gutter-md whitespace-nowrap text-right">
+                <div class="inline-flex items-center justify-end gap-gutter-sm">
+
+                  <button type="button" (click)="openDeleteModal(item)" [attr.aria-label]="'Eliminar ' + item.name"
+                    class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-error border border-error/40 hover:bg-error-row-surface hover:border-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error rounded px-gutter-sm py-gutter-xs min-h-8 font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      delete
+                    </span>
+                    <span>Eliminar</span>
+                  </button>
+
+                  <button type="button" (click)="continueBatch(item.id)"
+                    class="inline-flex items-center justify-center bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-8 font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer">
+                    Continuar
+                  </button>
+
+
+                </div>
+              </td>
+            </tr>
+            }
+            }
+          </tbody>
+        </table>
+      </div>
       }
     </article>
   </main>
+
+  <!-- Modal de confirmación para eliminar BD -->
+  @if (batchPendingDelete(); as target) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-page-margin bg-black/35" role="presentation"
+    (click)="closeDeleteModal()">
+    <div role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" (click)="$event.stopPropagation()"
+      class="w-full max-w-[440px] bg-surface border border-border-subtle rounded-md shadow-xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-start gap-gutter-sm">
+        <div
+          class="w-9 h-9 rounded-full bg-error-row-surface border border-error-row-accent/40 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px] text-error" aria-hidden="true">
+            warning
+          </span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 id="delete-modal-title" class="font-headline text-title-sm text-on-surface">
+            ¿Seguro que deseas eliminar la BD?
+          </h2>
+          <p class="font-body text-body-md text-on-surface-muted">
+            Se eliminará <strong class="text-on-surface">{{ target.name }}</strong>
+            (<span class="font-mono text-mono-sm tabular-nums">{{ target.totalRecords }}</span>
+            {{ target.totalRecords === 1 ? 'registro' : 'registros' }}) junto con todos sus afiliados y préstamos
+            asociados.
+          </p>
+          <p class="font-body text-label-sm text-error-row-text">
+            Esta acción no se puede deshacer.
+          </p>
+        </div>
+      </div>
+
+      @if (deleteError()) {
+      <p role="alert"
+        class="bg-error-row-surface border border-error-row-accent rounded px-gutter-sm py-gutter-xs font-body text-label-sm text-error-row-text">
+        {{ deleteError() }}
+      </p>
+      }
+
+      <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs border-t border-border-subtle/60">
+        <button type="button" [disabled]="isDeleting()" (click)="closeDeleteModal()"
+          class="inline-flex items-center justify-center bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">
+          Cancelar
+        </button>
+
+        <button type="button" [disabled]="isDeleting()" (click)="confirmDeleteBatch()"
+          class="inline-flex items-center justify-center gap-gutter-xs bg-error text-on-error hover:bg-error-row-text disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">
+          <span>{{ isDeleting() ? 'Eliminando...' : 'Aceptar y eliminar' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  }
 </div>

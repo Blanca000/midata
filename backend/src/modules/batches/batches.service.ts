@@ -96,8 +96,9 @@ export async function createBatchFromExcel(params: UploadBatchParams) {
     });
 
     await tx.affiliate.createMany({
-      data: parsedRows.map((row) => ({
+      data: parsedRows.map((row, index) => ({
         batchId: createdBatch.id,
+        rowNumber: index + 1,
         nss: row.nss,
         curp: row.curp,
         apellidoPaterno: row.apellidoPaterno,
@@ -132,12 +133,13 @@ export async function listBatchAffiliates(
   const [rows, totalItems] = await Promise.all([
     prisma.affiliate.findMany({
       where: { batchId },
-      orderBy: { id: 'asc' },
+      orderBy: { rowNumber: 'asc' },
       skip,
       take: limit,
       select: {
         id: true,
         batchId: true,
+        rowNumber: true,
         nss: true,
         curp: true,
         apellidoPaterno: true,
@@ -173,6 +175,7 @@ export async function listBatchAffiliates(
     return {
       id: row.id,
       batchId: row.batchId,
+      rowNumber: row.rowNumber,
       nss: row.nss,
       curp: row.curp,
       apellidoPaterno: row.apellidoPaterno,
@@ -202,4 +205,29 @@ export async function listBatchAffiliates(
       hasPrevPage: page > 1,
     },
   };
+}
+
+export async function deleteBatch(id: number) {
+  const existing = await prisma.databaseBatch.findUnique({
+    where: { id },
+    select: { id: true, name: true, totalRecords: true },
+  });
+
+  if (!existing) {
+    throw new HttpError(404, 'Base de datos no encontrada.');
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.loan.deleteMany({
+      where: { affiliate: { batchId: id } },
+    });
+    await tx.affiliate.deleteMany({
+      where: { batchId: id },
+    });
+    await tx.databaseBatch.delete({
+      where: { id },
+    });
+  });
+
+  return existing;
 }

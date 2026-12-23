@@ -304,7 +304,7 @@ export class VerDatos implements OnInit {
               ? 'Sin teléfono ni URL'
               : 'Con teléfono';
           this.feedbackMessage.set(
-            `Registro ID ${row.id} movido a «${destination}».`
+            `Registro ID ${row.rowNumber} movido a «${destination}».`
           );
           setTimeout(() => this.feedbackMessage.set(null), 3500);
 

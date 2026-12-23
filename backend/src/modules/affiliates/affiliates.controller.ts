@@ -9,6 +9,7 @@ import {
 } from './affiliates.schema';
 import {
   exportBatchContactsToExcel,
+  exportBatchCrmToExcel,
   exportBatchToExcel,
   getAffiliateDetailById,
   listBatchRecords,
@@ -119,14 +120,16 @@ export async function exportBatchController(
     if (!parsedType.success) {
       throw new HttpError(
         400,
-        'Tipo de exportación inválido. Valores permitidos: full, contacts.'
+        'Tipo de exportación inválido. Valores permitidos: full, contacts, crm.'
       );
     }
 
     const { buffer, fileName } =
       parsedType.data === 'contacts'
         ? await exportBatchContactsToExcel(batchId)
-        : await exportBatchToExcel(batchId);
+        : parsedType.data === 'crm'
+          ? await exportBatchCrmToExcel(batchId)
+          : await exportBatchToExcel(batchId);
 
     res.setHeader(
       'Content-Type',

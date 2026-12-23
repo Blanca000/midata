@@ -4,6 +4,11 @@ import { prisma } from '../../config/prisma';
 import { HttpError } from '../../middlewares/error.middleware';
 import { buildAffiliateLinks } from './url-builder';
 import { normalizeMexicanPhone } from './phone';
+import {
+  buildCrmLoanId,
+  calculateCrmInstallments,
+  formatDateDDMMYYYY,
+} from './crm-export';
 import { RecordsFilter } from './affiliates.schema';
 
 export interface BatchPhoneCounts {
@@ -84,7 +89,7 @@ function buildFilterWhere(
 
     const numericId = Number(trimmed);
     if (Number.isInteger(numericId) && numericId > 0) {
-      orConditions.push({ id: numericId });
+      orConditions.push({ rowNumber: numericId });
     }
 
     // Permitir buscar por palabras del nombre completo (ej. "RUBIO JUAN")
@@ -115,6 +120,7 @@ function serializeAffiliateRecord(
   return {
     id: row.id,
     batchId: row.batchId,
+    rowNumber: row.rowNumber,
     nss: row.nss,
     curp: row.curp,
     apellidoPaterno: row.apellidoPaterno,
@@ -323,7 +329,7 @@ export async function exportBatchToExcel(batchId: number): Promise<{
 
   const affiliates = await prisma.affiliate.findMany({
     where: { batchId },
-    orderBy: [{ id: 'asc' }],
+    orderBy: [{ rowNumber: 'asc' }],
     include: {
       loans: {
         orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
@@ -403,7 +409,7 @@ export async function exportBatchToExcel(batchId: number): Promise<{
     const capacidad = toNullableNumber(affiliate.capacidadActualPct);
 
     const rowValues: Array<string | number | null> = [
-      affiliate.id,
+      affiliate.rowNumber,
       affiliate.tipoPension ?? '',
       affiliate.loans.length,
       affiliate.nss,
@@ -514,7 +520,7 @@ export async function exportBatchContactsToExcel(batchId: number): Promise<{
       telefono: { not: null },
       phoneStatus: { not: PhoneStatus.SIN_TELEFONO_NI_URL },
     },
-    orderBy: [{ id: 'asc' }],
+    orderBy: [{ rowNumber: 'asc' }],
     select: {
       curp: true,
       apellidoPaterno: true,
@@ -585,6 +591,138 @@ export async function exportBatchContactsToExcel(batchId: number): Promise<{
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   const buffer = Buffer.from(arrayBuffer);
   const fileName = `${sanitizeFileName(batch.name)}_contactos.xlsx`;
+
+  return { buffer, fileName };
+}
+
+export async function exportBatchCrmToExcel(batchId: number): Promise<{
+  buffer: Buffer;
+  fileName: string;
+}> {
+  const batch = await prisma.databaseBatch.findUnique({
+    where: { id: batchId },
+    select: { id: true, name: true },
+  });
+
+  if (!batch) {
+    throw new HttpError(404, 'Base de datos no encontrada.');
+  }
+
+  const affiliates = await prisma.affiliate.findMany({
+    where: { batchId },
+    orderBy: [{ rowNumber: 'asc' }],
+    select: {
+      nss: true,
+      loans: {
+        orderBy: [{ id: 'asc' }],
+        select: {
+          financiera: true,
+          fechaAlta: true,
+          importePrestamo: true,
+          descuentoMensual: true,
+          saldoPendiente: true,
+        },
+      },
+    },
+  });
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Portal Financiero MiData';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Hoja1', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+
+  const headers = [
+    'id',
+    'nss',
+    'institution',
+    'date',
+    'amount',
+    'deduote',
+    'pending',
+    'installments',
+  ];
+
+  const headerRow = sheet.addRow(headers);
+  headerRow.height = 24;
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF184BA1' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF0F3575' } },
+      bottom: { style: 'thin', color: { argb: 'FF0F3575' } },
+      left: { style: 'thin', color: { argb: 'FF0F3575' } },
+      right: { style: 'thin', color: { argb: 'FF0F3575' } },
+    };
+  });
+
+  let excelRowNumber = 2;
+
+  for (const affiliate of affiliates) {
+    if (affiliate.loans.length === 0) {
+      continue;
+    }
+
+    const nss11 = affiliate.nss.trim().padStart(11, '0');
+
+    for (const loan of affiliate.loans) {
+      const amount = Number(loan.importePrestamo);
+      const deduote = Number(loan.descuentoMensual);
+      const pending = Number(loan.saldoPendiente);
+      const crmId = buildCrmLoanId(nss11, loan.fechaAlta, amount);
+      const formattedDate = formatDateDDMMYYYY(loan.fechaAlta);
+      const installmentsResult = calculateCrmInstallments(amount, deduote);
+
+      const row = sheet.addRow([
+        crmId,
+        nss11,
+        loan.financiera,
+        formattedDate,
+        amount,
+        deduote,
+        pending,
+        {
+          formula: `IF(F${excelRowNumber}>0,ROUND(E${excelRowNumber}*1.8/F${excelRowNumber},0),0)`,
+          result: installmentsResult,
+        },
+      ]);
+
+      // Texto estricto para preservar ceros a la izquierda y formato DD/MM/YYYY
+      row.getCell(1).numFmt = '@';
+      row.getCell(2).numFmt = '@';
+      row.getCell(4).numFmt = '@';
+
+      // Numérico puro General (sin símbolo de moneda)
+      row.getCell(5).numFmt = 'General';
+      row.getCell(6).numFmt = 'General';
+      row.getCell(7).numFmt = 'General';
+      row.getCell(8).numFmt = 'General';
+
+      excelRowNumber++;
+    }
+  }
+
+  sheet.columns = [
+    { width: 28 },
+    { width: 14 },
+    { width: 40 },
+    { width: 14 },
+    { width: 14 },
+    { width: 14 },
+    { width: 14 },
+    { width: 14 },
+  ];
+
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const fileName = `${sanitizeFileName(batch.name)}_crm.xlsx`;
 
   return { buffer, fileName };
 }

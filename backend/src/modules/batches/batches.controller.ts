@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
 import { HttpError } from '../../middlewares/error.middleware';
 import {
   createBatchFromExcel,
+  deleteBatch,
   getBatchById,
   listBatchAffiliates,
   listBatches,
@@ -39,6 +40,27 @@ export async function getBatchByIdController(
 
     const batch = await getBatchById(id);
     res.status(200).json(batch);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteBatchController(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const id = Number(req.params.batchId);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new HttpError(400, 'ID de lote inválido.');
+    }
+
+    const deleted = await deleteBatch(id);
+    res.status(200).json({
+      message: `Base de datos "${deleted.name}" eliminada correctamente.`,
+      deletedId: deleted.id,
+    });
   } catch (error) {
     next(error);
   }

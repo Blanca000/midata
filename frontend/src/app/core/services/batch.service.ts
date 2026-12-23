@@ -28,6 +28,12 @@ export class BatchService {
     );
   }
 
+  deleteBatch(batchId: number) {
+    return this.http.delete<{ message: string; deletedId: number }>(
+      `${API_CONFIG.baseUrl}/batches/${batchId}`
+    );
+  }
+
   uploadBatch(file: File, name?: string) {
     const formData = new FormData();
     formData.append('file', file);
@@ -105,7 +111,7 @@ export class BatchService {
     );
   }
 
-  exportBatchExcel(batchId: number, type: 'full' | 'contacts' = 'full') {
+  exportBatchExcel(batchId: number, type: 'full' | 'contacts' | 'crm' = 'full') {
     const params = new HttpParams().set('type', type);
     return this.http.get(`${API_CONFIG.baseUrl}/batches/${batchId}/export`, {
       params,

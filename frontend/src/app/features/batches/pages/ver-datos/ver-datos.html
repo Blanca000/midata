@@ -145,7 +145,7 @@
                 <!-- ID -->
                 <td class="px-gutter-sm py-gutter-sm align-top whitespace-nowrap">
                   <span class="font-mono text-mono-sm text-on-surface tabular-nums">
-                    {{ row.id }}
+                    {{ row.rowNumber }}
                   </span>
                 </td>
 
@@ -377,7 +377,7 @@
             {{ getFullName(detail) }}
           </h2>
           <span class="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-            ID {{ detail.id }} · NSS {{ detail.nss }}
+            ID {{ detail.rowNumber }} · NSS {{ detail.nss }}
           </span>
         </div>
         <button

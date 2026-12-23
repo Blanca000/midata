@@ -43,8 +43,9 @@ model DatabaseBatch {
 }
 
 model Affiliate {
-  id                      Int          @id @default(autoincrement())
+  id                      Int           @id @default(autoincrement())
   batchId                 Int
+  rowNumber               Int
   batch                   DatabaseBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
   nss                     String       @db.Char(11)
   curp                    String?
@@ -86,6 +87,7 @@ model Affiliate {
   loans                   Loan[]
 
   @@unique([batchId, nss])
+  @@unique([batchId, rowNumber])
   @@index([batchId])
   @@index([nss])
   @@index([phoneStatus])

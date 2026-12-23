@@ -1,6 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -23,6 +30,12 @@ export class BatchList implements OnInit {
   readonly searchQuery = signal('');
   readonly isLoading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
+
+  // Modal de confirmación para eliminar BD
+  readonly batchPendingDelete = signal<BatchSummary | null>(null);
+  readonly isDeleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
 
   readonly filteredBatches = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
@@ -45,6 +58,13 @@ export class BatchList implements OnInit {
 
   ngOnInit(): void {
     this.loadBatches();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.batchPendingDelete() && !this.isDeleting()) {
+      this.closeDeleteModal();
+    }
   }
 
   loadBatches(): void {
@@ -78,6 +98,55 @@ export class BatchList implements OnInit {
 
   continueBatch(batchId: number): void {
     void this.router.navigate(['/batches', batchId, 'datos-afiliado']);
+  }
+
+  openDeleteModal(batch: BatchSummary): void {
+    this.deleteError.set(null);
+    this.batchPendingDelete.set(batch);
+  }
+
+  closeDeleteModal(): void {
+    if (this.isDeleting()) {
+      return;
+    }
+    this.batchPendingDelete.set(null);
+    this.deleteError.set(null);
+  }
+
+  confirmDeleteBatch(): void {
+    const target = this.batchPendingDelete();
+    if (!target || this.isDeleting()) {
+      return;
+    }
+
+    this.isDeleting.set(true);
+    this.deleteError.set(null);
+
+    this.batchService
+      .deleteBatch(target.id)
+      .pipe(finalize(() => this.isDeleting.set(false)))
+      .subscribe({
+        next: (response) => {
+          this.batchPendingDelete.set(null);
+          this.deleteError.set(null);
+          this.batches.update((list) =>
+            list.filter((item) => item.id !== target.id)
+          );
+          this.successMessage.set(
+            response.message || `Base de datos "${target.name}" eliminada.`
+          );
+          setTimeout(() => this.successMessage.set(null), 4000);
+        },
+        error: (err: unknown) => {
+          if (err instanceof HttpErrorResponse && typeof err.error?.message === 'string') {
+            this.deleteError.set(err.error.message);
+            return;
+          }
+          this.deleteError.set(
+            'No se pudo eliminar la base de datos. Intenta nuevamente.'
+          );
+        },
+      });
   }
 
   onNewBatch(): void {

@@ -79,7 +79,7 @@ export class BatchLayout implements OnInit {
     this.isExportMenuOpen.update((open) => !open);
   }
 
-  onExportExcel(type: 'full' | 'contacts'): void {
+  onExportExcel(type: 'full' | 'contacts' | 'crm'): void {
     const id = this.batchId();
     this.isExportMenuOpen.set(false);
     if (!id || this.isExporting()) {
@@ -107,7 +107,9 @@ export class BatchLayout implements OnInit {
           const fallbackName =
             type === 'contacts'
               ? `lote_${id}_contactos.xlsx`
-              : `lote_${id}_export.xlsx`;
+              : type === 'crm'
+                ? `lote_${id}_crm.xlsx`
+                : `lote_${id}_export.xlsx`;
           const fileName =
             this.extractFileName(contentDisposition) ?? fallbackName;
 

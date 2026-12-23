@@ -266,31 +266,64 @@ describe('parseDatosSolicitante', () => {
 });
 
 describe('parseDetalleConcepto', () => {
-  it('computes liquidezEfectiva, percepcionesActuales and capacidadActualPct accurately', () => {
+  it('computes liquidezEfectiva, percepcionesActuales and capacidadActualPct from real concept rows', () => {
     const sample = `
-      Concepto\tImporte
-      001 - CUANTIA BASICA\t$ 7,722.33
-      002 - AGUINALDO\t$ 4,601.02
-      012 - DESCUENTO POR PRESTAMO\t-$ 536.68
-      TOTAL CONCEPTO GLOBAL\t$ 11,786.67
+      Detalle Concepto
+      Grupo Familiar\tConcepto\tComponente\tFecha Inicial\tFecha Final\tPorcentaje\tDias\tImporte
+      01\t002 - AGUINALDO\t00\t01/11/2026\t30/11/2026\t100\t30\t$ 5,731.79
+      01\t301 - PRESTAMO\t00\t01/11/2026\t30/11/2026\t0\t0\t-$ 536.68
+      01\t013 - PAGO ORDINARIO\t00\t01/11/2026\t30/11/2026\t100\t30\t$ 5,731.79
+      01\t007 - A. ASIST. 164-IV O V\t00\t01/11/2026\t30/11/2026\t15\t30\t$ 859.77
+      TOTAL CONCEPTO GLOBAL $ 99,999.99
     `;
 
     const parsed = parseDetalleConcepto(sample);
     expect(parsed.liquidezEfectiva).toBe(12323.35);
     expect(parsed.percepcionesActuales).toBe(11786.67);
-    expect(parsed.capacidadActualPct).toBe(31.37);
+    expect(parsed.capacidadActualPct).toBe(85.48);
   });
 
-  it('handles "$ -amount" format and returns 0% capacity when percepcionesActuales <= 0', () => {
+  it('ignores positive rows outside 100%/15% and preserves negative capacidadActualPct', () => {
     const sample = `
-      Concepto Importe
-      012 - DESCUENTO $ -536.68
+      Grupo Familiar\tConcepto\tComponente\tFecha Inicial\tFecha Final\tPorcentaje\tDias\tImporte
+      01\t013 - PAGO ORDINARIO\t00\t01/01/2027\t30/01/2027\t100\t30\t$ 10,000.00
+      01\t015 - OTRO CONCEPTO\t01\t01/01/2027\t30/01/2027\t10\t30\t$ 1,000.00
+      01\t007 - A. ASIST.\t00\t01/01/2027\t30/01/2027\t15\t30\t$ 1,500.00
+      01\t301 - PRESTAMO\t00\t01/01/2027\t30/01/2027\t0\t0\t$ -4,000.00
+      TOTAL CONCEPTO GLOBAL $ 8,500.00
+    `;
+
+    const parsed = parseDetalleConcepto(sample);
+    expect(parsed.liquidezEfectiva).toBe(11500);
+    expect(parsed.percepcionesActuales).toBe(7500);
+    expect(parsed.capacidadActualPct).toBe(-15.94);
+  });
+
+  it('returns percepcionesActuales === liquidezEfectiva and 100% capacity when there are no negatives', () => {
+    const sample = `
+      Grupo Familiar\tConcepto\tComponente\tFecha Inicial\tFecha Final\tPorcentaje\tDias\tImporte
+      01\t013 - PAGO ORDINARIO\t00\t01/01/2027\t30/01/2027\t100\t30\t$ 8,000.00
+      01\t007 - A. ASIST.\t00\t01/01/2027\t30/01/2027\t15\t30\t$ 1,200.00
+      TOTAL CONCEPTO GLOBAL $ 9,200.00
+    `;
+
+    const parsed = parseDetalleConcepto(sample);
+    expect(parsed.liquidezEfectiva).toBe(9200);
+    expect(parsed.percepcionesActuales).toBe(9200);
+    expect(parsed.capacidadActualPct).toBe(100);
+  });
+
+  it('returns 0% capacity without NaN/Infinity when liquidezEfectiva is 0', () => {
+    const sample = `
+      Grupo Familiar\tConcepto\tComponente\tFecha Inicial\tFecha Final\tPorcentaje\tDias\tImporte
+      01\t015 - OTRO\t00\t01/01/2027\t30/01/2027\t10\t30\t$ 500.00
+      01\t301 - DESCUENTO\t00\t01/01/2027\t30/01/2027\t0\t0\t$ -536.68
       TOTAL CONCEPTO GLOBAL $ 0.00
     `;
 
     const parsed = parseDetalleConcepto(sample);
     expect(parsed.liquidezEfectiva).toBe(0);
-    expect(parsed.percepcionesActuales).toBe(0);
+    expect(parsed.percepcionesActuales).toBe(-536.68);
     expect(parsed.capacidadActualPct).toBe(0);
   });
 });
