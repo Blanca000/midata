@@ -5,6 +5,7 @@ import { HttpError } from '../../middlewares/error.middleware';
 import { PHONE_STATUS } from './status.constants';
 import { buildAffiliateLinks } from './url-builder';
 import { normalizeMexicanPhone } from './phone';
+import { parseDatosSolicitante } from './parsers/datos-solicitante.parser';
 import {
   buildCrmLoanId,
   calculateCrmInstallments,
@@ -315,6 +316,66 @@ function sanitizeFileName(name: string): string {
   return cleaned || 'exportacion';
 }
 
+export interface ExportPersonalData {
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  nombre: string;
+  sexo: string;
+}
+
+/**
+ * Resuelve en bloque los 4 campos personales desde "Datos del Solicitante" para exportación.
+ * - Si ya existen columnas solicitante* (al menos nombre o un apellido), usa ese bloque sin mezclar con Affiliate.
+ * - Si están vacías pero existe rawDatosSolicitante (lotes previos), lo parsea al exportar como respaldo.
+ * - Si aún no se capturó Datos del Solicitante, devuelve cadenas vacías.
+ */
+export function resolveExportPersonalData(affiliate: {
+  solicitanteApellidoPaterno: string | null;
+  solicitanteApellidoMaterno: string | null;
+  solicitanteNombre: string | null;
+  solicitanteSexo: string | null;
+  rawDatosSolicitante: string | null;
+}): ExportPersonalData {
+  const solPat = affiliate.solicitanteApellidoPaterno?.trim() ?? '';
+  const solMat = affiliate.solicitanteApellidoMaterno?.trim() ?? '';
+  const solNom = affiliate.solicitanteNombre?.trim() ?? '';
+  const solSex = affiliate.solicitanteSexo?.trim() ?? '';
+
+  if (solPat || solMat || solNom) {
+    return {
+      apellidoPaterno: solPat,
+      apellidoMaterno: solMat,
+      nombre: solNom,
+      sexo: solSex,
+    };
+  }
+
+  const raw = affiliate.rawDatosSolicitante?.trim() ?? '';
+  if (raw) {
+    const parsed = parseDatosSolicitante(raw);
+    const pPat = parsed.apellidoPaterno?.trim() ?? '';
+    const pMat = parsed.apellidoMaterno?.trim() ?? '';
+    const pNom = parsed.nombre?.trim() ?? '';
+    const pSex = parsed.sexo?.trim() ?? '';
+
+    if (pPat || pMat || pNom) {
+      return {
+        apellidoPaterno: pPat,
+        apellidoMaterno: pMat,
+        nombre: pNom,
+        sexo: pSex,
+      };
+    }
+  }
+
+  return {
+    apellidoPaterno: '',
+    apellidoMaterno: '',
+    nombre: '',
+    sexo: '',
+  };
+}
+
 export async function exportBatchToExcel(batchId: number): Promise<{
   buffer: Buffer;
   fileName: string;
@@ -408,6 +469,7 @@ export async function exportBatchToExcel(batchId: number): Promise<{
     const liquidez = toNullableNumber(affiliate.liquidezEfectiva);
     const percepciones = toNullableNumber(affiliate.percepcionesActuales);
     const capacidad = toNullableNumber(affiliate.capacidadActualPct);
+    const personal = resolveExportPersonalData(affiliate);
 
     const rowValues: Array<string | number | null> = [
       affiliate.rowNumber,
@@ -415,10 +477,10 @@ export async function exportBatchToExcel(batchId: number): Promise<{
       affiliate.loans.length,
       affiliate.nss,
       affiliate.curp ?? '',
-      affiliate.apellidoPaterno ?? '',
-      affiliate.apellidoMaterno ?? '',
-      affiliate.nombre ?? '',
-      affiliate.sexo ?? '',
+      personal.apellidoPaterno,
+      personal.apellidoMaterno,
+      personal.nombre,
+      personal.sexo,
       affiliate.direccion ?? '',
       affiliate.colonia ?? '',
       affiliate.cp ?? '',
@@ -524,9 +586,11 @@ export async function exportBatchContactsToExcel(batchId: number): Promise<{
     orderBy: [{ rowNumber: 'asc' }],
     select: {
       curp: true,
-      apellidoPaterno: true,
-      apellidoMaterno: true,
-      nombre: true,
+      solicitanteApellidoPaterno: true,
+      solicitanteApellidoMaterno: true,
+      solicitanteNombre: true,
+      solicitanteSexo: true,
+      rawDatosSolicitante: true,
       telefono: true,
     },
   });
@@ -569,12 +633,13 @@ export async function exportBatchContactsToExcel(batchId: number): Promise<{
       continue;
     }
 
+    const personal = resolveExportPersonalData(affiliate);
     const fullName = [
-      affiliate.apellidoPaterno,
-      affiliate.apellidoMaterno,
-      affiliate.nombre,
+      personal.apellidoPaterno,
+      personal.apellidoMaterno,
+      personal.nombre,
     ]
-      .map((part) => part?.replace(/\s+/g, ' ').trim() ?? '')
+      .map((part) => part.replace(/\s+/g, ' ').trim())
       .filter(Boolean)
       .join(' ');
 

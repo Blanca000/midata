@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseDatosAfiliado } from './parsers/datos-afiliado.parser';
 import { buildAffiliateLinks } from './url-builder';
 
 describe('buildAffiliateLinks', () => {
@@ -90,5 +91,56 @@ describe('buildAffiliateLinks', () => {
       linkNss: null,
       linkCurp: null,
     });
+  });
+
+  it('builds solicitante URL with the most recent idSolicitud selected from div#solsPensionLabel', () => {
+    const html = `
+      <html><body>
+        <input type="hidden" name="nss" value="4376582768">
+        <input type="hidden" name="verificador" value="8">
+        <div id="solsPensionLabel">
+          <table>
+            <tr>
+              <th>Número de Solicitud</th><th>Tipo</th><th>Subtipo</th><th>Estado</th><th>Del</th><th>Subdel</th><th>Fecha de Solicitud</th><th>Ver Detalle</th>
+            </tr>
+            <tr>
+              <td>01</td><td>CE</td><td></td><td></td><td>20</td><td>08</td><td>12/05/2023</td>
+              <td><a onclick="detalleSolicitudesPension('01')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>07</td><td>CE</td><td></td><td></td><td>20</td><td>08</td><td>20/11/2026</td>
+              <td><a onclick="detalleSolicitudesPension('07')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>03</td><td>CE</td><td></td><td></td><td>20</td><td>08</td><td>05/08/2025</td>
+              <td><a onclick="detalleSolicitudesPension('03')">Ver</a></td>
+            </tr>
+          </table>
+        </div>
+      </body></html>
+    `;
+
+    const parsed = parseDatosAfiliado(html);
+    expect(parsed.firstIdSolicitud).toBe('07');
+
+    const links = buildAffiliateLinks(
+      {
+        nss: parsed.nss!,
+        curp: 'EIVE580513HNLLRR00',
+        solicitudCount: parsed.solicitudCount,
+        firstIdSolicitud: parsed.firstIdSolicitud,
+        latestIdPago: null,
+        latestIdPeriodo: null,
+        latestIdGrupoFamiliar: null,
+      },
+      'solicitante'
+    );
+
+    expect(links.linkNss).toBe(
+      'http://sistrap.imss.gob.mx/spes/ts_tscu0014_1.do?idSolicitud=07&nss=4376582768&verificador=8&urlRetornoCGCU0054=cgcu0054.do?do=consultaPago&parmsht=0,0,0,0,1,1,0,1,nss,4376582768,8,%20,'
+    );
+    expect(links.linkCurp).toBe(
+      'http://sistrap.imss.gob.mx/spes/ts_tscu0014_1.do?idSolicitud=07&nss=4376582768&verificador=8&urlRetornoCGCU0054=cgcu0054.do?do=consultaPago&parmsht=0,0,0,0,1,1,0,1,curp,4376582768,8,EIVE580513HNLLRR00,'
+    );
   });
 });

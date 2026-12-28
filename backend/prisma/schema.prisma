@@ -38,11 +38,15 @@ model Affiliate {
   batch                   DatabaseBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
   nss                     String
   curp                    String?
-  apellidoPaterno         String?
-  apellidoMaterno         String?
-  nombre                  String?
-  sexo                    String?
-  delegacion              String?
+  apellidoPaterno            String?
+  apellidoMaterno            String?
+  nombre                     String?
+  sexo                       String?
+  solicitanteApellidoPaterno String?
+  solicitanteApellidoMaterno String?
+  solicitanteNombre          String?
+  solicitanteSexo            String?
+  delegacion                 String?
   subdelegacion           String?
   umfControl              String?
   direccion               String?

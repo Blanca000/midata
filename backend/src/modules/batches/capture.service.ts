@@ -173,6 +173,10 @@ async function onCaptureSaved(
     );
 
     const updateData: Prisma.AffiliateUpdateInput = {
+      solicitanteApellidoPaterno: parsed.apellidoPaterno,
+      solicitanteApellidoMaterno: parsed.apellidoMaterno,
+      solicitanteNombre: parsed.nombre,
+      solicitanteSexo: parsed.sexo,
       umfControl: parsed.umfControl,
       direccion: parsed.direccion,
       colonia: parsed.colonia,

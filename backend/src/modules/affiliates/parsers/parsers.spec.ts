@@ -159,6 +159,110 @@ describe('parseDatosAfiliado', () => {
     `;
     expect(parseDatosAfiliado(htmlTruncatedOnly).nss).toBeNull();
   });
+
+  it('selects most recent solicitud by Fecha de Solicitud in div#solsPensionLabel', () => {
+    const html = `
+      <html><body>
+        <input type="hidden" name="nss" value="3381628363">
+        <input type="hidden" name="verificador" value="5">
+        <div id="solsPensionLabel">
+          <table>
+            <tr>
+              <th>Número de Solicitud</th>
+              <th>Tipo</th>
+              <th>Subtipo</th>
+              <th>Estado</th>
+              <th>Del</th>
+              <th>Subdel</th>
+              <th>Fecha de Solicitud</th>
+              <th>Ver Detalle</th>
+            </tr>
+            <tr>
+              <td>01</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>15/03/2024</td>
+              <td><a href="#" onclick="detalleSolicitudesPension('01')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>05</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>02/01/2026</td>
+              <td><a href="#" onclick="detalleSolicitudesPension('05')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>09</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>28/12/2025</td>
+              <td><a href="#" onclick="detalleSolicitudesPension('09')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>10</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>31/02/2027</td>
+              <td><a href="#" onclick="detalleSolicitudesPension('10')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>11</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td></td>
+              <td><a href="#" onclick="detalleSolicitudesPension('11')">Ver</a></td>
+            </tr>
+          </table>
+        </div>
+      </body></html>
+    `;
+
+    const parsed = parseDatosAfiliado(html);
+    expect(parsed.nss).toBe('33816283635');
+    expect(parsed.solicitudCount).toBe(5);
+    expect(parsed.firstIdSolicitud).toBe('05');
+  });
+
+  it('breaks ties numerically by idSolicitud (12 > 9) and falls back when no dates are valid', () => {
+    const htmlTie = `
+      <html><body>
+        <div id="solsPensionLabel">
+          <table>
+            <tr>
+              <th>Número de Solicitud</th><th>Col2</th><th>Col3</th><th>Col4</th><th>Col5</th><th>Col6</th><th>Fecha de Solicitud</th><th>Ver Detalle</th>
+            </tr>
+            <tr>
+              <td>9</td><td></td><td></td><td></td><td></td><td></td><td>10/06/2026</td>
+              <td><a onclick="detalleSolicitudesPension('9')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>12</td><td></td><td></td><td></td><td></td><td></td><td>10/06/2026</td>
+              <td><a onclick="detalleSolicitudesPension('12')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>2</td><td></td><td></td><td></td><td></td><td></td><td>10/06/2026</td>
+              <td><a onclick="detalleSolicitudesPension('2')">Ver</a></td>
+            </tr>
+          </table>
+        </div>
+      </body></html>
+    `;
+    const parsedTie = parseDatosAfiliado(htmlTie);
+    expect(parsedTie.solicitudCount).toBe(3);
+    expect(parsedTie.firstIdSolicitud).toBe('12');
+
+    const htmlNoValidDates = `
+      <html><body>
+        <div id="solsPensionLabel">
+          <table>
+            <tr>
+              <th>Número de Solicitud</th><th>Col2</th><th>Col3</th><th>Col4</th><th>Col5</th><th>Col6</th><th>Fecha de Solicitud</th><th>Ver Detalle</th>
+            </tr>
+            <tr>
+              <td>8</td><td></td><td></td><td></td><td></td><td></td><td>N/A</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>15</td><td></td><td></td><td></td><td></td><td></td><td>31/04/2026</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>3</td><td></td><td></td><td></td><td></td><td></td><td></td>
+              <td></td>
+            </tr>
+          </table>
+        </div>
+      </body></html>
+    `;
+    const parsedFallback = parseDatosAfiliado(htmlNoValidDates);
+    expect(parsedFallback.solicitudCount).toBe(3);
+    expect(parsedFallback.firstIdSolicitud).toBe('15');
+  });
 });
 
 describe('parseDatosSolicitante', () => {
@@ -180,6 +284,9 @@ describe('parseDatosSolicitante', () => {
     `;
 
     const parsed = parseDatosSolicitante(sample);
+    expect(parsed.apellidoPaterno).toBe('SAENZ');
+    expect(parsed.apellidoMaterno).toBe('LOZANO');
+    expect(parsed.nombre).toBe('RAFAEL');
     expect(parsed.sexo).toBe('MASCULINO');
     expect(parsed.umfControl).toBe('19');
     expect(parsed.direccion).toBe('AV. LAS PALMAS 123 INT 4');
@@ -227,6 +334,9 @@ describe('parseDatosSolicitante', () => {
       'Correo electrónico:';
 
     const parsed = parseDatosSolicitante(tabularWithPhone);
+    expect(parsed.apellidoPaterno).toBe('ELIZONDO');
+    expect(parsed.apellidoMaterno).toBe('VERA');
+    expect(parsed.nombre).toBe('ERNESTO');
     expect(parsed.sexo).toBe('MASCULINO');
     expect(parsed.umfControl).toBe('28 - UMF 28 Monterrey');
     expect(parsed.direccion).toBe('GABRIEL RUIZ 624');
@@ -252,6 +362,9 @@ describe('parseDatosSolicitante', () => {
       'Correo electrónico:';
 
     const parsedNA = parseDatosSolicitante(tabularWithNA);
+    expect(parsedNA.apellidoPaterno).toBe('GARZA');
+    expect(parsedNA.apellidoMaterno).toBe('SOTELO');
+    expect(parsedNA.nombre).toBe('DAGOBERTO');
     expect(parsedNA.umfControl).toBeNull();
     expect(parsedNA.colonia).toBe('INDEPENDENCIA');
     expect(parsedNA.cp).toBe('64720');

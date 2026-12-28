@@ -2,6 +2,9 @@ import { PHONE_STATUS, PhoneStatus } from '../status.constants';
 import { normalizeText } from './amount';
 
 export interface ParsedDatosSolicitante {
+  apellidoPaterno: string | null;
+  apellidoMaterno: string | null;
+  nombre: string | null;
   sexo: string | null;
   umfControl: string | null;
   direccion: string | null;
@@ -55,6 +58,18 @@ const LABELS: LabelDef[] = [
     pattern: /Tel[eé]fono\s*:/gi,
   },
   {
+    field: 'apellidoPaterno',
+    pattern: /Apellido\s+Paterno\s*:/gi,
+  },
+  {
+    field: 'apellidoMaterno',
+    pattern: /Apellido\s+Materno\s*:/gi,
+  },
+  {
+    field: 'nombre',
+    pattern: /Nombre(?:\(s\))?\s*:/gi,
+  },
+  {
     field: 'sexo',
     pattern: /Sexo\s*:/gi,
   },
@@ -62,9 +77,6 @@ const LABELS: LabelDef[] = [
 
 // Otras etiquetas frecuentes del bloque que delimitan el final del valor anterior
 const BOUNDARY_PATTERNS: RegExp[] = [
-  /Apellido\s+Paterno\s*:/gi,
-  /Apellido\s+Materno\s*:/gi,
-  /Nombre(?:\(s\))?\s*:/gi,
   /Fecha\s+de\s+Nacimiento\s*:/gi,
   /Estado\s+Civil\s*:/gi,
   /CURP\s*:/gi,
@@ -114,6 +126,15 @@ function matchHeaderLabel(rawCell: string): keyof ParsedDatosSolicitante | null 
   }
   if (normalized === 'TELEFONO') {
     return 'telefono';
+  }
+  if (normalized === 'APELLIDO PATERNO') {
+    return 'apellidoPaterno';
+  }
+  if (normalized === 'APELLIDO MATERNO') {
+    return 'apellidoMaterno';
+  }
+  if (normalized === 'NOMBRE(S)' || normalized === 'NOMBRE') {
+    return 'nombre';
   }
   if (normalized === 'SEXO') {
     return 'sexo';
@@ -263,6 +284,9 @@ export function resolvePhoneOutcome(
 
 export function parseDatosSolicitante(text: string): ParsedDatosSolicitante {
   const result: ParsedDatosSolicitante = {
+    apellidoPaterno: null,
+    apellidoMaterno: null,
+    nombre: null,
     sexo: null,
     umfControl: null,
     direccion: null,

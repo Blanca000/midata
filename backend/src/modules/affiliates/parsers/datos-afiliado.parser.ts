@@ -103,6 +103,189 @@ function parseDdMmYyyy(raw: string): Date | null {
   return date;
 }
 
+function parseDateKeyDdMmYyyy(raw: string): number | null {
+  const date = parseDdMmYyyy(raw);
+  if (!date) {
+    return null;
+  }
+  return (
+    date.getUTCFullYear() * 10000 +
+    (date.getUTCMonth() + 1) * 100 +
+    date.getUTCDate()
+  );
+}
+
+interface SolicitudCandidate {
+  idSolicitud: string;
+  numericId: number;
+  dateKey: number | null;
+}
+
+function extractIdSolicitudFromRow(
+  $: cheerio.CheerioAPI,
+  $row: cheerio.Cheerio<any>,
+  cells: any[]
+): string | null {
+  const onclickEl = $row.is('[onclick*="detalleSolicitudesPension"]')
+    ? $row
+    : $row.find('[onclick*="detalleSolicitudesPension"]').first();
+
+  if (onclickEl.length > 0) {
+    const onclickAttr = onclickEl.attr('onclick') ?? '';
+    const match = onclickAttr.match(
+      /detalleSolicitudesPension\s*\(\s*['"]([^'"]*)['"]\s*\)/i
+    );
+    const idFromOnClick = match?.[1]?.trim() ?? '';
+    if (idFromOnClick) {
+      return idFromOnClick;
+    }
+  }
+
+  if (cells.length > 0) {
+    const firstCellText = cleanCellText($(cells[0]).text());
+    if (firstCellText && /^[A-Za-z0-9-]+$/.test(firstCellText)) {
+      return firstCellText;
+    }
+  }
+
+  return null;
+}
+
+function selectMostRecentSolicitud($: cheerio.CheerioAPI): {
+  solicitudCount: number;
+  selectedIdSolicitud: string | null;
+} {
+  const candidates: SolicitudCandidate[] = [];
+  const $solContainer = $('#solsPensionLabel');
+
+  if ($solContainer.length > 0) {
+    const $innerTables = $solContainer
+      .find('table')
+      .filter((_idx, tbl) => $(tbl).find('table').length === 0);
+
+    $innerTables.each((_idx, tbl) => {
+      const $tbl = $(tbl);
+      const rows = $tbl.find('tr').toArray();
+      if (rows.length === 0) {
+        return;
+      }
+
+      let dateColIdx = 6; // Columna 7 ("Fecha de Solicitud", índice base 0 = 6)
+      let startRowIdx = 0;
+
+      // Detectar fila de encabezado y confirmar índice de "Fecha de Solicitud"
+      for (let r = 0; r < Math.min(rows.length, 3); r++) {
+        const headerCells = $(rows[r]).children('th, td').toArray();
+        let foundHeader = false;
+        headerCells.forEach((cell, colIdx) => {
+          const text = normalizeText($(cell).text());
+          if (text.includes('FECHA DE SOLICITUD')) {
+            dateColIdx = colIdx;
+            foundHeader = true;
+          } else if (
+            text.includes('NUMERO DE SOLICITUD') ||
+            text.includes('VER DETALLE')
+          ) {
+            foundHeader = true;
+          }
+        });
+        if (foundHeader) {
+          startRowIdx = r + 1;
+          break;
+        }
+      }
+
+      // Si no se detectó encabezado explícito pero la primera fila solo tiene <th>, omitirla
+      if (
+        startRowIdx === 0 &&
+        rows.length > 0 &&
+        $(rows[0]).children('th').length > 0 &&
+        $(rows[0]).children('td').length === 0
+      ) {
+        startRowIdx = 1;
+      }
+
+      for (let r = startRowIdx; r < rows.length; r++) {
+        const $row = $(rows[r]);
+        const cells = $row.children('td, th').toArray();
+        if (cells.length === 0) {
+          continue;
+        }
+
+        const idSolicitud = extractIdSolicitudFromRow($, $row, cells);
+        if (!idSolicitud) {
+          continue;
+        }
+
+        const rawDate =
+          dateColIdx < cells.length ? cleanCellText($(cells[dateColIdx]).text()) : '';
+        const dateKey = rawDate ? parseDateKeyDdMmYyyy(rawDate) : null;
+        const numericId = /^\d+$/.test(idSolicitud) ? Number(idSolicitud) : -1;
+
+        candidates.push({ idSolicitud, numericId, dateKey });
+      }
+    });
+  } else {
+    // Respaldo para fragmentos HTML sin contenedor div#solsPensionLabel
+    const solicitudElements = $('[onclick*="detalleSolicitudesPension"]');
+    const seenRows = new Set<any>();
+
+    solicitudElements.each((_idx, el) => {
+      const $el = $(el);
+      const $row = $el.closest('tr');
+      const rowNode = $row.get(0);
+      if (rowNode && seenRows.has(rowNode)) {
+        return;
+      }
+      if (rowNode) {
+        seenRows.add(rowNode);
+      }
+
+      const cells = $row.length > 0 ? $row.children('td, th').toArray() : [];
+      const onclickAttr = $el.attr('onclick') ?? '';
+      const match = onclickAttr.match(
+        /detalleSolicitudesPension\s*\(\s*['"]([^'"]*)['"]\s*\)/i
+      );
+      const idSolicitud =
+        match?.[1]?.trim() ||
+        ($row.length > 0 ? extractIdSolicitudFromRow($, $row, cells) : null);
+
+      if (!idSolicitud) {
+        return;
+      }
+
+      const rawDate =
+        cells.length > 6 ? cleanCellText($(cells[6]).text()) : '';
+      const dateKey = rawDate ? parseDateKeyDdMmYyyy(rawDate) : null;
+      const numericId = /^\d+$/.test(idSolicitud) ? Number(idSolicitud) : -1;
+
+      candidates.push({ idSolicitud, numericId, dateKey });
+    });
+  }
+
+  if (candidates.length === 0) {
+    return { solicitudCount: 0, selectedIdSolicitud: null };
+  }
+
+  const withValidDate = candidates.filter((item) => item.dateKey !== null);
+  const pool = withValidDate.length > 0 ? withValidDate : candidates;
+
+  pool.sort((a, b) => {
+    if (withValidDate.length > 0) {
+      const dateDiff = (b.dateKey ?? 0) - (a.dateKey ?? 0);
+      if (dateDiff !== 0) {
+        return dateDiff;
+      }
+    }
+    return b.numericId - a.numericId;
+  });
+
+  return {
+    solicitudCount: candidates.length,
+    selectedIdSolicitud: pool[0].idSolicitud,
+  };
+}
+
 export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado {
   const html = decodeLatin1OrUtf8(input);
   const $ = cheerio.load(html);
@@ -182,19 +365,12 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
     });
   });
 
-  // 2) Sección SOLICITUDES ASOCIADAS AL AFILIADO
-  const solicitudElements = $('[onclick*="detalleSolicitudesPension"]');
-  result.solicitudCount = solicitudElements.length;
+  // 2) Sección SOLICITUDES ASOCIADAS AL AFILIADO (div#solsPensionLabel)
+  const solicitudSelection = selectMostRecentSolicitud($);
+  result.solicitudCount = solicitudSelection.solicitudCount;
+  result.firstIdSolicitud = solicitudSelection.selectedIdSolicitud;
 
-  if (solicitudElements.length > 0) {
-    const firstOnClick = $(solicitudElements[0]).attr('onclick') ?? '';
-    const match = firstOnClick.match(
-      /detalleSolicitudesPension\s*\(\s*['"]([^'"]*)['"]\s*\)/i
-    );
-    if (match) {
-      result.firstIdSolicitud = match[1].trim() || null;
-    }
-  } else {
+  if (result.solicitudCount === 0) {
     result.solicitanteStatus = RECORD_STATUS.SIN_DATOS;
     result.phoneStatus = PHONE_STATUS.SIN_TELEFONO_NI_URL;
     result.telefono = 'S/D';
