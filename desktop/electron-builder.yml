@@ -1,0 +1,43 @@
+appId: com.midata.desktop
+productName: MiData
+copyright: Copyright © 2026 MiData
+asar: true
+
+directories:
+  output: release
+  buildResources: assets
+
+files:
+  - dist/**/*
+  - package.json
+  - assets/icon.ico
+
+extraResources:
+  - from: stage/backend/dist
+    to: backend/dist
+  - from: stage/backend/prisma/migrations
+    to: backend/prisma/migrations
+  - from: stage/backend/package.json
+    to: backend/package.json
+  - from: ../frontend/dist/frontend/browser
+    to: frontend
+
+afterPack: ./scripts/after-pack.cjs
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: assets/icon.ico
+  signAndEditExecutable: false
+  artifactName: MiData-Setup-${version}-x64.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MiData
+  deleteAppDataOnUninstall: false

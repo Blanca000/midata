@@ -18,10 +18,11 @@ import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { BatchService } from '../../../core/services/batch.service';
 import { BrandMark } from '../../../shared/components/brand-mark/brand-mark';
+import { BackupModal } from '../../../shared/components/backup-modal/backup-modal';
 
 @Component({
   selector: 'app-batch-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandMark],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandMark, BackupModal],
   templateUrl: './batch-layout.html',
 })
 export class BatchLayout implements OnInit {
@@ -35,6 +36,7 @@ export class BatchLayout implements OnInit {
   readonly batchName = signal<string>('');
   readonly isExporting = signal<boolean>(false);
   readonly isExportMenuOpen = signal<boolean>(false);
+  readonly isBackupModalOpen = signal<boolean>(false);
   readonly actionNotice = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
 

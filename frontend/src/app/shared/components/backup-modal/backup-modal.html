@@ -1,0 +1,400 @@
+@if (open) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center p-page-margin bg-black/40"
+    role="presentation"
+    (click)="close()"
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="backup-modal-title"
+      (click)="$event.stopPropagation()"
+      class="w-full max-w-[760px] max-h-[90vh] flex flex-col bg-surface border border-border-subtle rounded-md shadow-xl overflow-hidden"
+    >
+      <!-- Cabecera del modal -->
+      <div class="px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface flex items-center justify-between gap-gutter-md shrink-0">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded bg-primary-container border border-primary/20 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">
+              backup
+            </span>
+          </div>
+          <div class="flex flex-col">
+            <h2 id="backup-modal-title" class="font-headline text-title-sm text-on-surface">
+              Respaldos de Base de Datos
+            </h2>
+            <p class="font-body text-label-sm text-text-secondary">
+              Exporta, valida o configura respaldos automáticos locales (SQLite).
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          [disabled]="isRestoring()"
+          (click)="close()"
+          aria-label="Cerrar modal de respaldos"
+          class="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change cursor-pointer"
+        >
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Cuerpo desplazable -->
+      <div class="flex-1 overflow-y-auto px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg bg-background/40">
+        @if (statusMessage()) {
+          <div
+            role="status"
+            class="flex items-center gap-gutter-sm bg-primary-container text-on-primary-container border border-primary/25 rounded px-gutter-md py-gutter-sm font-body text-label-sm"
+          >
+            <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+              check_circle
+            </span>
+            <span>{{ statusMessage() }}</span>
+          </div>
+        }
+
+        @if (errorMessage()) {
+          <div
+            role="alert"
+            class="flex items-center gap-gutter-sm bg-error-row-surface text-error-row-text border border-error-row-accent rounded px-gutter-md py-gutter-sm font-body text-label-sm"
+          >
+            <span class="material-symbols-outlined text-[18px] text-error shrink-0" aria-hidden="true">
+              error
+            </span>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <!-- Acciones principales -->
+        <section class="bg-surface border border-border-subtle rounded-md p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-body text-label-lg text-on-surface">Acciones rápidas</h3>
+              <p class="font-body text-label-sm text-text-secondary">
+                Crea una copia íntegra de tus datos o valida un archivo de respaldo previo.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <button
+                type="button"
+                [disabled]="isExporting() || isRestoring()"
+                (click)="onExportBackup()"
+                class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 disabled:cursor-not-allowed rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {{ isExporting() ? 'progress_activity' : 'download' }}
+                </span>
+                <span>{{ isExporting() ? 'Exportando...' : 'Exportar respaldo' }}</span>
+              </button>
+
+              <button
+                type="button"
+                [disabled]="isValidating() || isRestoring()"
+                (click)="onStartRestore()"
+                class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle disabled:opacity-60 disabled:cursor-not-allowed rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                  {{ isValidating() ? 'progress_activity' : 'restore' }}
+                </span>
+                <span>{{ isValidating() ? 'Validando...' : 'Restaurar respaldo' }}</span>
+              </button>
+
+              <input
+                #webFileInput
+                type="file"
+                accept=".db,.midata,.sqlite,.sqlite3"
+                class="hidden"
+                (change)="onWebFileSelected($event)"
+              />
+            </div>
+          </div>
+
+          <!-- Resultado de validación / confirmación -->
+          @if (validationResult(); as validation) {
+            @if (validation.valid) {
+              <div class="bg-warning-surface border border-warning/50 rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[20px] text-warning shrink-0 mt-0.5" aria-hidden="true">
+                    verified_user
+                  </span>
+                  <div class="flex flex-col gap-gutter-xs min-w-0">
+                    <p class="font-body text-label-lg text-warning-text">
+                      Respaldo válido e íntegro
+                    </p>
+                    <p class="font-mono text-mono-sm text-on-surface break-all">
+                      {{ pendingRestorePath() }}
+                    </p>
+                    <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs font-body text-label-sm text-on-surface">
+                      <span class="tabular-nums">
+                        <strong>{{ validation.batchesCount }}</strong>
+                        {{ validation.batchesCount === 1 ? 'lote' : 'lotes' }}
+                      </span>
+                      <span class="tabular-nums">
+                        <strong>{{ validation.affiliatesCount }}</strong>
+                        {{ validation.affiliatesCount === 1 ? 'afiliado' : 'afiliados' }}
+                      </span>
+                      <span class="tabular-nums">
+                        <strong>{{ validation.loansCount }}</strong>
+                        {{ validation.loansCount === 1 ? 'préstamo' : 'préstamos' }}
+                      </span>
+                      <span>
+                        Integridad: <strong>{{ validation.integrityCheck }}</strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                @if (isDesktop) {
+                  <p class="font-body text-label-sm text-warning-text">
+                    Al confirmar, se guardará un respaldo preventivo (<code>pre-restore-*.db</code>), se reemplazará la base de datos actual y la aplicación se reiniciará automáticamente.
+                  </p>
+                  <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs border-t border-warning/30">
+                    <button
+                      type="button"
+                      [disabled]="isRestoring()"
+                      (click)="clearValidation()"
+                      class="inline-flex items-center justify-center bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle disabled:opacity-60 rounded px-gutter-md py-gutter-xs min-h-8 font-body text-label-sm cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="isRestoring()"
+                      (click)="onConfirmRestore()"
+                      class="inline-flex items-center justify-center gap-gutter-xs bg-error text-on-error hover:bg-error-row-text disabled:opacity-60 disabled:cursor-not-allowed rounded px-gutter-md py-gutter-xs min-h-8 font-body text-label-sm cursor-pointer"
+                    >
+                      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">restart_alt</span>
+                      <span>{{ isRestoring() ? 'Restaurando...' : 'Confirmar y restaurar' }}</span>
+                    </button>
+                  </div>
+                } @else {
+                  <div class="flex items-start justify-between gap-gutter-md pt-gutter-xs border-t border-warning/30">
+                    <p class="font-body text-label-sm text-warning-text">
+                      El archivo fue validado correctamente. La restauración con reinicio automático requiere la aplicación de escritorio (Windows).
+                    </p>
+                    <button
+                      type="button"
+                      (click)="clearValidation()"
+                      class="inline-flex items-center justify-center bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle rounded px-gutter-sm py-gutter-xs min-h-8 font-body text-label-sm shrink-0 cursor-pointer"
+                    >
+                      Entendido
+                    </button>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="bg-error-row-surface border border-error-row-accent rounded-md p-gutter-md flex items-start justify-between gap-gutter-md">
+                <div class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[20px] text-error shrink-0" aria-hidden="true">
+                    gpp_bad
+                  </span>
+                  <div class="flex flex-col gap-gutter-xs">
+                    <p class="font-body text-label-lg text-error-row-text">
+                      Respaldo rechazado
+                    </p>
+                    <p class="font-body text-label-sm text-error-row-text">
+                      {{ validation.reason }}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  (click)="clearValidation()"
+                  class="inline-flex items-center justify-center bg-surface text-error border border-error/40 hover:bg-surface-subtle rounded px-gutter-sm py-gutter-xs min-h-8 font-body text-label-sm shrink-0 cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+            }
+          }
+        </section>
+
+        <!-- Configuración de respaldo automático -->
+        <section class="bg-surface border border-border-subtle rounded-md p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h3 class="font-body text-label-lg text-on-surface">Respaldo automático</h3>
+            @if (isDefaultDir()) {
+              <span class="inline-flex items-center rounded bg-surface-subtle text-on-surface-muted border border-border-subtle px-gutter-sm py-0.5 font-body text-label-sm">
+                Carpeta predeterminada
+              </span>
+            }
+          </div>
+
+          @if (!dirAccessible() && !isLoading()) {
+            <div
+              role="alert"
+              class="flex items-center gap-gutter-sm bg-warning-surface text-warning-text border border-warning rounded px-gutter-md py-gutter-sm font-body text-label-sm"
+            >
+              <span class="material-symbols-outlined text-[18px] text-warning shrink-0" aria-hidden="true">
+                folder_off
+              </span>
+              <span>
+                La carpeta configurada no está disponible o no se puede leer actualmente. Verifica la unidad o cambia la carpeta.
+              </span>
+            </div>
+          }
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="backup-dir-input" class="font-body text-label-sm text-on-surface-muted">
+              Carpeta actual de respaldos
+            </label>
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              @if (isDesktop) {
+                <div
+                  class="flex-1 min-w-[220px] bg-surface-subtle border border-border-subtle rounded px-gutter-sm py-gutter-xs min-h-9 flex items-center font-mono text-mono-sm text-on-surface break-all"
+                  [title]="backupDir()"
+                >
+                  {{ backupDir() || '—' }}
+                </div>
+              } @else {
+                <input
+                  id="backup-dir-input"
+                  type="text"
+                  [ngModel]="backupDirInput()"
+                  (ngModelChange)="backupDirInput.set($event)"
+                  placeholder="Ruta de carpeta de respaldos"
+                  class="flex-1 min-w-[220px] bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs min-h-9 font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              }
+
+              <button
+                type="button"
+                [disabled]="isSavingSettings()"
+                (click)="onChangeFolder()"
+                class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle disabled:opacity-60 rounded px-gutter-sm py-gutter-xs min-h-9 font-body text-label-sm cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">
+                  folder_open
+                </span>
+                <span>Cambiar carpeta</span>
+              </button>
+
+              @if (isDesktop) {
+                <button
+                  type="button"
+                  [disabled]="!backupDir()"
+                  (click)="onOpenFolder()"
+                  class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle disabled:opacity-60 rounded px-gutter-sm py-gutter-xs min-h-9 font-body text-label-sm cursor-pointer"
+                >
+                  <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">
+                    open_in_new
+                  </span>
+                  <span>Abrir carpeta</span>
+                </button>
+              }
+
+              <button
+                type="button"
+                [disabled]="isSavingSettings() || isDefaultDir()"
+                (click)="onResetDefaultFolder()"
+                class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed rounded px-gutter-sm py-gutter-xs min-h-9 font-body text-label-sm cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  restart_alt
+                </span>
+                <span>Restablecer predeterminada</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-gutter-sm pt-gutter-xs border-t border-border-subtle/50">
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="retention-days-input" class="font-body text-label-sm text-on-surface-muted">
+                Retención de respaldos automáticos (1–90 archivos)
+              </label>
+              <input
+                id="retention-days-input"
+                type="number"
+                min="1"
+                max="90"
+                step="1"
+                [ngModel]="retentionDaysInput()"
+                (ngModelChange)="retentionDaysInput.set($event)"
+                class="w-28 bg-surface border border-border-subtle rounded px-gutter-sm py-gutter-xs min-h-9 font-mono text-mono-sm text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              />
+            </div>
+
+            <button
+              type="button"
+              [disabled]="isSavingSettings()"
+              (click)="onSaveRetention()"
+              class="inline-flex items-center justify-center gap-gutter-xs bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-60 rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-sm cursor-pointer"
+            >
+              <span>{{ isSavingSettings() ? 'Guardando...' : 'Guardar retención' }}</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Lista de respaldos existentes -->
+        <section class="bg-surface border border-border-subtle rounded-md overflow-hidden">
+          <div class="px-gutter-md py-gutter-sm bg-surface-subtle border-b border-border-subtle flex items-center justify-between">
+            <h3 class="font-body text-label-lg text-on-surface">
+              Respaldos existentes
+            </h3>
+            <span class="font-mono text-mono-sm text-text-secondary tabular-nums">
+              {{ files().length }} {{ files().length === 1 ? 'archivo' : 'archivos' }}
+            </span>
+          </div>
+
+          @if (isLoading()) {
+            <div class="px-gutter-md py-gutter-lg text-center font-body text-body-md text-on-surface-muted">
+              Cargando respaldos...
+            </div>
+          } @else if (files().length === 0) {
+            <div class="px-gutter-md py-gutter-lg text-center font-body text-body-md text-on-surface-muted">
+              No se encontraron archivos <code>.db</code> o <code>.midata</code> en esta carpeta.
+            </div>
+          } @else {
+            <div class="overflow-x-auto max-h-60 overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-subtle border-b border-border-subtle sticky top-0">
+                  <tr>
+                    <th class="px-gutter-md py-gutter-xs font-body text-label-sm text-on-surface">Archivo</th>
+                    <th class="px-gutter-md py-gutter-xs font-body text-label-sm text-on-surface">Tipo</th>
+                    <th class="px-gutter-md py-gutter-xs font-body text-label-sm text-on-surface">Fecha</th>
+                    <th class="px-gutter-md py-gutter-xs font-body text-label-sm text-on-surface text-right">Tamaño</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                  @for (file of files(); track file.path) {
+                    @let kind = getFileKind(file.name);
+                    <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface whitespace-nowrap">
+                        {{ file.name }}
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                        <span [class]="'inline-flex items-center rounded px-gutter-xs py-0.5 font-body text-[11px] font-medium ' + kind.badgeClass">
+                          {{ kind.label }}
+                        </span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-text-secondary tabular-nums whitespace-nowrap">
+                        {{ file.modifiedAt | date: 'dd/MM/yyyy HH:mm' }}
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface text-right tabular-nums whitespace-nowrap">
+                        {{ formatBytes(file.sizeBytes) }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+
+      <!-- Pie -->
+      <div class="px-gutter-lg py-gutter-sm border-t border-border-subtle bg-surface flex justify-end shrink-0">
+        <button
+          type="button"
+          [disabled]="isRestoring()"
+          (click)="close()"
+          class="inline-flex items-center justify-center bg-surface text-on-surface border border-border-subtle hover:bg-surface-subtle disabled:opacity-50 rounded px-gutter-md py-gutter-xs min-h-9 font-body text-label-md cursor-pointer"
+        >
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+}

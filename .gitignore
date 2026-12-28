@@ -6,11 +6,16 @@ backend/.env
 node_modules/
 backend/node_modules/
 frontend/node_modules/
+desktop/node_modules/
 
 # Build outputs
 backend/dist/
+backend/data/
 frontend/dist/
 frontend/.angular/
+desktop/dist/
+desktop/stage/
+desktop/release/
 
 # Logs
 *.log
@@ -20,3 +25,4 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
+desktop/release.zip

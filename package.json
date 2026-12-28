@@ -1,0 +1,15 @@
+{
+  "name": "midata-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MiData full-stack desktop monorepo (Angular 22 + Express/SQLite + Electron)",
+  "scripts": {
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "build:desktop-app": "npm --prefix desktop run build",
+    "build:desktop": "npm run build:frontend && npm run build:backend && npm run build:desktop-app",
+    "dev:desktop": "npm run build:backend && npm run build:desktop-app && npm --prefix desktop run start",
+    "dist:win:dir": "npm run build:desktop && npm --prefix desktop run dist:win:dir",
+    "dist:win": "npm run build:desktop && npm --prefix desktop run dist:win"
+  }
+}

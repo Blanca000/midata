@@ -1,0 +1,25 @@
+{
+  "name": "midata-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicación de escritorio MiData (Electron + SQLite)",
+  "author": "MiData",
+  "main": "dist/main.js",
+  "scripts": {
+    "generate:icon": "node scripts/generate-icon.cjs",
+    "build": "node scripts/generate-icon.cjs && tsc",
+    "start": "electron .",
+    "prepare:bundle": "node scripts/prepare-backend-bundle.cjs",
+    "dist:win:dir": "node scripts/prepare-backend-bundle.cjs && electron-builder --win --dir --x64 --config electron-builder.yml",
+    "dist:win": "node scripts/prepare-backend-bundle.cjs && electron-builder --win nsis --x64 --config electron-builder.yml"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.3"
+  },
+  "allowScripts": {
+    "electron@35.7.5": true
+  }
+}

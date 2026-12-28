@@ -15,10 +15,11 @@ import { BatchSummary } from '../../../core/models/batch.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { BatchService } from '../../../core/services/batch.service';
 import { BrandMark } from '../../../shared/components/brand-mark/brand-mark';
+import { BackupModal } from '../../../shared/components/backup-modal/backup-modal';
 
 @Component({
   selector: 'app-batch-list',
-  imports: [FormsModule, DatePipe, BrandMark],
+  imports: [FormsModule, DatePipe, BrandMark, BackupModal],
   templateUrl: './batch-list.html',
 })
 export class BatchList implements OnInit {
@@ -36,6 +37,7 @@ export class BatchList implements OnInit {
   readonly batchPendingDelete = signal<BatchSummary | null>(null);
   readonly isDeleting = signal(false);
   readonly deleteError = signal<string | null>(null);
+  readonly isBackupModalOpen = signal(false);
 
   readonly filteredBatches = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();

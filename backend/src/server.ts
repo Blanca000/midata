@@ -48,6 +48,7 @@ export async function startServer(
 
     await new Promise<void>((resolve, reject) => {
       server.close((err) => (err ? reject(err) : resolve()));
+      server.closeAllConnections?.();
     });
     await prisma.$disconnect();
   };

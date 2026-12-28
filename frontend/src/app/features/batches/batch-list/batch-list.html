@@ -5,11 +5,19 @@
       class="w-full max-w-[1120px] mx-auto px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-md">
       <app-brand-mark />
 
-      <button type="button" (click)="logout()"
-        class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
-        <span class="font-body text-label-md">Cerrar sesión</span>
-      </button>
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" (click)="isBackupModalOpen.set(true)"
+          class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">backup</span>
+          <span class="font-body text-label-md">Respaldos</span>
+        </button>
+
+        <button type="button" (click)="logout()"
+          class="inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface-muted border border-border-subtle hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-gutter-md py-gutter-xs min-h-9 transition-colors duration-state-change ease-state-change cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          <span class="font-body text-label-md">Cerrar sesión</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -228,4 +236,6 @@
     </div>
   </div>
   }
+
+  <app-backup-modal [open]="isBackupModalOpen()" (closed)="isBackupModalOpen.set(false)" />
 </div>
