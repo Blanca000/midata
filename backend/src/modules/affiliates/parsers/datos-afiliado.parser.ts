@@ -62,6 +62,20 @@ function cleanCellText(value: string): string {
   return value.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function cleanTipoPension(raw: string): string | null {
+  const cleaned = cleanCellText(raw);
+  if (!cleaned || /^[-–—]+$/.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
+function extractNormalizedHeaderText($: cheerio.CheerioAPI, cell: any): string {
+  const rawHtml = $(cell).html() ?? '';
+  const withSpaces = rawHtml.replace(/<br\s*\/?>/gi, ' ');
+  return normalizeText(cheerio.load(`<span>${withSpaces}</span>`).text());
+}
+
 function normalizeNss(raw: string): string | null {
   const cleaned = raw.replace(/[\s\-/]/g, '');
   if (!cleaned || !/^\d+$/.test(cleaned)) {
@@ -119,6 +133,7 @@ interface SolicitudCandidate {
   idSolicitud: string;
   numericId: number;
   dateKey: number | null;
+  tipoPension: string | null;
 }
 
 function extractIdSolicitudFromRow(
@@ -154,6 +169,7 @@ function extractIdSolicitudFromRow(
 function selectMostRecentSolicitud($: cheerio.CheerioAPI): {
   solicitudCount: number;
   selectedIdSolicitud: string | null;
+  selectedTipoPension: string | null;
 } {
   const candidates: SolicitudCandidate[] = [];
   const $solContainer = $('#solsPensionLabel');
@@ -170,17 +186,24 @@ function selectMostRecentSolicitud($: cheerio.CheerioAPI): {
         return;
       }
 
+      let tipoPensionColIdx = 3; // Columna 4 ("Tipo de Pensión", índice base 0 = 3)
       let dateColIdx = 6; // Columna 7 ("Fecha de Solicitud", índice base 0 = 6)
       let startRowIdx = 0;
 
-      // Detectar fila de encabezado y confirmar índice de "Fecha de Solicitud"
+      // Detectar fila de encabezado y confirmar índices (reemplazando <br> por espacio antes de leer texto)
       for (let r = 0; r < Math.min(rows.length, 3); r++) {
         const headerCells = $(rows[r]).children('th, td').toArray();
         let foundHeader = false;
         headerCells.forEach((cell, colIdx) => {
-          const text = normalizeText($(cell).text());
+          const text = extractNormalizedHeaderText($, cell);
           if (text.includes('FECHA DE SOLICITUD')) {
             dateColIdx = colIdx;
+            foundHeader = true;
+          } else if (
+            text.includes('TIPO DE PENSION') ||
+            text === 'TIPO PENSION'
+          ) {
+            tipoPensionColIdx = colIdx;
             foundHeader = true;
           } else if (
             text.includes('NUMERO DE SOLICITUD') ||
@@ -217,12 +240,16 @@ function selectMostRecentSolicitud($: cheerio.CheerioAPI): {
           continue;
         }
 
+        const rawTipoPension =
+          tipoPensionColIdx < cells.length ? $(cells[tipoPensionColIdx]).text() : '';
+        const tipoPension = cleanTipoPension(rawTipoPension);
+
         const rawDate =
           dateColIdx < cells.length ? cleanCellText($(cells[dateColIdx]).text()) : '';
         const dateKey = rawDate ? parseDateKeyDdMmYyyy(rawDate) : null;
         const numericId = /^\d+$/.test(idSolicitud) ? Number(idSolicitud) : -1;
 
-        candidates.push({ idSolicitud, numericId, dateKey });
+        candidates.push({ idSolicitud, numericId, dateKey, tipoPension });
       }
     });
   } else {
@@ -254,17 +281,24 @@ function selectMostRecentSolicitud($: cheerio.CheerioAPI): {
         return;
       }
 
+      const rawTipoPension = cells.length > 3 ? $(cells[3]).text() : '';
+      const tipoPension = cleanTipoPension(rawTipoPension);
+
       const rawDate =
         cells.length > 6 ? cleanCellText($(cells[6]).text()) : '';
       const dateKey = rawDate ? parseDateKeyDdMmYyyy(rawDate) : null;
       const numericId = /^\d+$/.test(idSolicitud) ? Number(idSolicitud) : -1;
 
-      candidates.push({ idSolicitud, numericId, dateKey });
+      candidates.push({ idSolicitud, numericId, dateKey, tipoPension });
     });
   }
 
   if (candidates.length === 0) {
-    return { solicitudCount: 0, selectedIdSolicitud: null };
+    return {
+      solicitudCount: 0,
+      selectedIdSolicitud: null,
+      selectedTipoPension: null,
+    };
   }
 
   const withValidDate = candidates.filter((item) => item.dateKey !== null);
@@ -283,6 +317,7 @@ function selectMostRecentSolicitud($: cheerio.CheerioAPI): {
   return {
     solicitudCount: candidates.length,
     selectedIdSolicitud: pool[0].idSolicitud,
+    selectedTipoPension: pool[0].tipoPension,
   };
 }
 
@@ -369,6 +404,7 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
   const solicitudSelection = selectMostRecentSolicitud($);
   result.solicitudCount = solicitudSelection.solicitudCount;
   result.firstIdSolicitud = solicitudSelection.selectedIdSolicitud;
+  result.tipoPension = solicitudSelection.selectedTipoPension;
 
   if (result.solicitudCount === 0) {
     result.solicitanteStatus = RECORD_STATUS.SIN_DATOS;
@@ -376,7 +412,7 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
     result.telefono = 'S/D';
   }
 
-  // 3) Sección RESULTADOS DE NÓMINA (solo PRIMERA fila = periodo más reciente)
+  // 3) Sección RESULTADOS DE NÓMINA (solo parámetros de Detalle Concepto; no sobrescribe tipoPension)
   const nominaElements = $('[onclick*="detallePagoNomina"]');
   if (nominaElements.length > 0) {
     const firstEl = $(nominaElements[0]);
@@ -390,28 +426,6 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
       nominaNss = normalizeNss(match[2].trim());
       result.latestIdPeriodo = match[3].trim() || null;
       result.latestIdGrupoFamiliar = match[4].trim() || null;
-    }
-
-    const row = firstEl.closest('tr');
-    const table = row.closest('table');
-    let tipoPensionIdx = -1;
-
-    const headerCells = table.find('tr').first().children('th, td');
-    headerCells.each((idx, cell) => {
-      const h = normalizeText($(cell).text());
-      if (h === 'TIPO PENSION') {
-        tipoPensionIdx = idx;
-      }
-    });
-
-    if (tipoPensionIdx >= 0) {
-      const value = cleanCellText(row.children('td, th').eq(tipoPensionIdx).text());
-      result.tipoPension = value || null;
-    } else {
-      const cells = row.children('td, th');
-      if (cells.length > 3) {
-        result.tipoPension = cleanCellText(cells.eq(3).text()) || null;
-      }
     }
   } else {
     result.conceptoStatus = RECORD_STATUS.SIN_DATOS;

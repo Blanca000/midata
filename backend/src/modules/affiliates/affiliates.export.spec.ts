@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrap } from '../../config/bootstrap';
 import { prisma } from '../../config/prisma';
+import { saveBatchCapturePage } from '../batches/capture.service';
 import {
   exportBatchContactsToExcel,
   exportBatchCrmToExcel,
@@ -231,5 +232,348 @@ describe('exporters use Datos del Solicitante personal fields without altering U
       nombre: '',
       sexo: '',
     });
+  });
+
+  it('persists tipoPension from selected solsPensionLabel row and does not overwrite it on Datos Solicitante capture', async () => {
+    const admin = await prisma.user.findFirstOrThrow();
+    const pensionBatch = await prisma.databaseBatch.create({
+      data: {
+        name: 'Lote Tipo Pension',
+        fileName: 'pension.xlsx',
+        totalRecords: 1,
+        createdById: admin.id,
+      },
+    });
+    const affiliate = await prisma.affiliate.create({
+      data: {
+        batchId: pensionBatch.id,
+        rowNumber: 1,
+        nss: '11223344556',
+        curp: 'DDDD700101HNLXXX04',
+        apellidoPaterno: 'ORIG_PAT',
+        apellidoMaterno: 'ORIG_MAT',
+        nombre: 'ORIG_NOM',
+      },
+    });
+
+    const htmlAfiliado = `
+      <html><body>
+        <input type="hidden" name="nss" value="1122334455">
+        <input type="hidden" name="verificador" value="6">
+        <div id="solsPensionLabel">
+          <table>
+            <tr>
+              <th>N&uacute;mero<br>de Solicitud</th>
+              <th>R&eacute;gimen</th>
+              <th>Rama</th>
+              <th>Tipo de<br>Pensi&oacute;n</th>
+              <th>Estado</th>
+              <th>Incidencia</th>
+              <th>Fecha de<br>Solicitud</th>
+              <th>Ver Detalle</th>
+            </tr>
+            <tr>
+              <td>01</td><td>73</td><td>IV</td><td>VI</td><td>ACEPTADA</td><td>VG</td><td>10/01/2022</td>
+              <td><a onclick="detalleSolicitudesPension('01')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>02</td><td>73</td><td>IV</td><td>CE</td><td>ACEPTADA</td><td>VG</td><td>05/10/2026</td>
+              <td><a onclick="detalleSolicitudesPension('02')">Ver</a></td>
+            </tr>
+          </table>
+        </div>
+        <table>
+          <tr><th>Grupo</th><th>Régimen</th><th>Rama</th><th>Tipo Pensión</th><th>Periodo</th></tr>
+          <tr>
+            <td>01</td><td>73</td><td>IV</td><td>VE - VEJEZ</td><td>Octubre - 2026</td>
+            <td><img onclick="detallePagoNomina('999','11223344556','202610','01');"></td>
+          </tr>
+        </table>
+      </body></html>
+    `;
+
+    await saveBatchCapturePage(pensionBatch.id, 'afiliado', [
+      { affiliateId: affiliate.id, rawText: htmlAfiliado },
+    ]);
+
+    const solicitanteText =
+      'Datos del Solicitante\n' +
+      'Apellido Paterno:\tApellido Materno:\tNombre(s):\n' +
+      'NUEVO\tSOLICITANTE\tMARIA\n' +
+      'Sexo:\t \tUMF Control:\n' +
+      'FEMENINO\t\t19 - UMF 19\n' +
+      'Entidad:\t \tTeléfono:\n' +
+      'NUEVO LEÓN\t \t(81) 55551234';
+
+    await saveBatchCapturePage(pensionBatch.id, 'solicitante', [
+      { affiliateId: affiliate.id, rawText: solicitanteText },
+    ]);
+
+    const uiRecords = await listBatchRecords({
+      batchId: pensionBatch.id,
+      search: '',
+      filter: 'todos',
+      page: 1,
+      limit: 20,
+    });
+    expect(uiRecords.items[0].tipoPension).toBe('CE');
+
+    const { buffer } = await exportBatchToExcel(pensionBatch.id);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+    const sheet = workbook.getWorksheet('Afiliados')!;
+    expect(sheet.getRow(2).getCell(2).value).toBe('CE');
+    expect(sheet.getRow(2).getCell(6).value).toBe('NUEVO');
+    expect(sheet.getRow(2).getCell(7).value).toBe('SOLICITANTE');
+    expect(sheet.getRow(2).getCell(8).value).toBe('MARIA');
+    expect(sheet.getRow(2).getCell(9).value).toBe('FEMENINO');
+  });
+
+  it('removes the 3 summary columns from Hoja 1, shifts loans to col 17, and builds Hoja 2 "Detalle concepto" with structured rows and legacy fallback', async () => {
+    const admin = await prisma.user.findFirstOrThrow();
+    const batch = await prisma.databaseBatch.create({
+      data: {
+        name: 'Lote Dos Hojas',
+        fileName: 'dos_hojas.xlsx',
+        totalRecords: 3,
+        createdById: admin.id,
+      },
+    });
+
+    // Afiliado 1: capturado vía saveBatchCapturePage (crea filas estructuradas en ConceptDetail) + préstamo
+    const affStructured = await prisma.affiliate.create({
+      data: {
+        batchId: batch.id,
+        rowNumber: 1,
+        nss: '03644912291',
+        curp: 'AAAA900101HNLXXX01',
+        apellidoPaterno: 'AFI_PAT',
+        apellidoMaterno: 'AFI_MAT',
+        nombre: 'AFI_NOM',
+        solicitanteApellidoPaterno: 'SAENZ',
+        solicitanteApellidoMaterno: 'LOZANO',
+        solicitanteNombre: 'RAFAEL',
+        solicitanteSexo: 'MASCULINO',
+        tipoPension: 'CE',
+      },
+    });
+
+    await prisma.loan.create({
+      data: {
+        affiliateId: affStructured.id,
+        financiera: 'BANCO MULTIVA',
+        contrato: 'C-500',
+        estado: 'PRESTAMO OTORGADO',
+        fechaAlta: new Date('2025-07-23T00:00:00.000Z'),
+        importePrestamo: '46606.20',
+        descuentoMensual: '776.77',
+        saldoPendiente: '34177.88',
+      },
+    });
+
+    const detalleSample =
+      'Detalle Concepto\n' +
+      'Grupo Familiar  Concepto    Componente  Fecha Inicial   Fecha Final Porcentaje  Dias    Importe\n' +
+      '01  002 - AGUINALDO 00  01/11/2026  30/11/2026  100 30  $ 5,731.79\n' +
+      '01  301 - PRESTAMO  00  01/11/2026  30/11/2026  0   0   -$ 536.68\n' +
+      '01  013 - PAGO ORDINARIO    00  01/11/2026  30/11/2026  100 30  $ 5,731.79\n' +
+      '01  007 - A. ASIST. 164-IV O V  00  01/11/2026  30/11/2026  15  30  $ 859.77\n' +
+      'TOTAL CONCEPTO GLOBAL $ 11,786.67';
+
+    await saveBatchCapturePage(batch.id, 'concepto', [
+      { affiliateId: affStructured.id, rawText: detalleSample },
+    ]);
+
+    // Afiliado 2: sin conceptos (debe omitirse de Hoja 2)
+    await prisma.affiliate.create({
+      data: {
+        batchId: batch.id,
+        rowNumber: 2,
+        nss: '33816283635',
+        curp: 'BBBB800202HNLXXX02',
+        solicitanteApellidoPaterno: 'SIN',
+        solicitanteNombre: 'CONCEPTOS',
+      },
+    });
+
+    // Afiliado 3: registro previo (solo rawDetalleConcepto, sin filas en ConceptDetail)
+    await prisma.affiliate.create({
+      data: {
+        batchId: batch.id,
+        rowNumber: 3,
+        nss: '09988776655',
+        curp: 'CCCC750303HNLXXX03',
+        solicitanteApellidoPaterno: 'PEREZ',
+        solicitanteApellidoMaterno: 'RUIZ',
+        solicitanteNombre: 'ANA',
+        rawDetalleConcepto:
+          'Grupo Familiar\tConcepto\tComponente\tFecha Inicial\tFecha Final\tPorcentaje\tDias\tImporte\n' +
+          '02\t013 - PAGO ORDINARIO\t01\t01/12/2026\t31/12/2026\t100\t30\t$ 4,000.00\n' +
+          'TOTAL CONCEPTO GLOBAL $ 4,000.00',
+        totalConceptoGlobal: null,
+      },
+    });
+
+    const { buffer } = await exportBatchToExcel(batch.id);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+
+    // Verificar Hoja 1 ("Afiliados"): 16 columnas fijas + 5 de préstamo = 21 columnas
+    const sheet1 = workbook.getWorksheet('Afiliados')!;
+    const h1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map(
+      (c) => sheet1.getRow(1).getCell(c).value
+    );
+    expect(h1).toEqual([
+      'ID',
+      'Pensión',
+      'Prest.',
+      'NSS',
+      'CURP',
+      'Apellido Paterno',
+      'Apellido Materno',
+      'Nombre(s)',
+      'Sexo',
+      'Dirección',
+      'Colonia',
+      'C.P.',
+      'Delegación o Municipio',
+      'Estado',
+      'Teléfono',
+      'Correo electrónico',
+      'PRÉSTAMO 1 - Financiera',
+      'PRÉSTAMO 1 - Fecha alta',
+      'PRÉSTAMO 1 - Importe préstamo',
+      'PRÉSTAMO 1 - Desc. mensual',
+      'PRÉSTAMO 1 - Saldo pte.',
+    ]);
+    expect(sheet1.getRow(2).getCell(17).value).toBe('BANCO MULTIVA');
+    expect(sheet1.getRow(2).getCell(19).value).toBe(46606.2);
+
+    // Verificar Hoja 2 ("Detalle concepto"): exactamente 12 columnas
+    const sheet2 = workbook.getWorksheet('Detalle concepto')!;
+    expect(sheet2).toBeDefined();
+    const h2 = Array.from({ length: 12 }, (_v, idx) =>
+      sheet2.getRow(1).getCell(idx + 1).value
+    );
+    expect(h2).toEqual([
+      'CURP',
+      'NSS',
+      'Nombre completo',
+      'Grupo Familiar',
+      'Concepto',
+      'Componente',
+      'Fecha Inicial',
+      'Fecha Final',
+      'Porcentaje',
+      'Dias',
+      'Importe',
+      'Total Concepto Global',
+    ]);
+
+    // 4 filas del afiliado 1 + 1 fila legacy del afiliado 3 = 5 filas de datos (header = fila 1)
+    expect(sheet2.rowCount).toBe(6);
+
+    // Validar fila 2 (002 - AGUINALDO)
+    const r2 = sheet2.getRow(2);
+    expect(r2.getCell(1).value).toBe('AAAA900101HNLXXX01');
+    expect(r2.getCell(2).value).toBe('03644912291');
+    expect(r2.getCell(2).numFmt).toBe('@');
+    expect(r2.getCell(3).value).toBe('SAENZ LOZANO RAFAEL');
+    expect(r2.getCell(4).value).toBe('01');
+    expect(r2.getCell(4).numFmt).toBe('@');
+    expect(r2.getCell(5).value).toBe('002 - AGUINALDO');
+    expect(r2.getCell(6).value).toBe('00');
+    expect(r2.getCell(6).numFmt).toBe('@');
+    expect(typeof r2.getCell(9).value).toBe('number');
+    expect(r2.getCell(9).value).toBe(100);
+    expect(typeof r2.getCell(10).value).toBe('number');
+    expect(r2.getCell(10).value).toBe(30);
+    expect(typeof r2.getCell(11).value).toBe('number');
+    expect(r2.getCell(11).value).toBe(5731.79);
+    expect(typeof r2.getCell(12).value).toBe('number');
+    expect(r2.getCell(12).value).toBe(11786.67);
+
+    // Validar fila 3 (negativo -$ 536.68) y repetición de Total Concepto Global
+    const r3 = sheet2.getRow(3);
+    expect(r3.getCell(5).value).toBe('301 - PRESTAMO');
+    expect(typeof r3.getCell(11).value).toBe('number');
+    expect(r3.getCell(11).value).toBe(-536.68);
+    expect(r3.getCell(12).value).toBe(11786.67);
+
+    // Validar fila 5 (007 - A. ASIST. 164-IV O V sin truncar)
+    expect(sheet2.getRow(5).getCell(5).value).toBe('007 - A. ASIST. 164-IV O V');
+    expect(sheet2.getRow(5).getCell(12).value).toBe(11786.67);
+
+    // Validar fila 6 (respaldo legacy desde rawDetalleConcepto)
+    const r6 = sheet2.getRow(6);
+    expect(r6.getCell(2).value).toBe('09988776655');
+    expect(r6.getCell(3).value).toBe('PEREZ RUIZ ANA');
+    expect(r6.getCell(4).value).toBe('02');
+    expect(r6.getCell(6).value).toBe('01');
+    expect(r6.getCell(11).value).toBe(4000);
+    expect(r6.getCell(12).value).toBe(4000);
+  });
+
+  it('applies incremental ConceptDetail migration cleanly on an older SQLite database via bootstrap()', async () => {
+    const legacyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'midata-legacy-mig-'));
+    const legacyDataDir = path.join(legacyRoot, 'data');
+    const tempMigrationsDir = path.join(legacyRoot, 'migrations');
+    const fullMigrationsDir = path.resolve(
+      __dirname,
+      '../../../prisma/migrations'
+    );
+
+    try {
+      // Crear BD con únicamente las primeras 2 migraciones (sin ConceptDetail)
+      fs.mkdirSync(tempMigrationsDir, { recursive: true });
+      for (const entry of fs.readdirSync(fullMigrationsDir)) {
+        if (entry === '20261228113000_add_concept_details') {
+          continue;
+        }
+        const src = path.join(fullMigrationsDir, entry);
+        if (fs.statSync(src).isDirectory()) {
+          fs.cpSync(src, path.join(tempMigrationsDir, entry), { recursive: true });
+        }
+      }
+
+      await bootstrap({ dataDir: legacyDataDir, migrationsDir: tempMigrationsDir });
+      const admin = await prisma.user.findFirstOrThrow();
+      const oldBatch = await prisma.databaseBatch.create({
+        data: {
+          name: 'Lote Antiguo',
+          fileName: 'old.xlsx',
+          totalRecords: 1,
+          createdById: admin.id,
+        },
+      });
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "Affiliate" ("batchId", "rowNumber", "nss", "apellidoPaterno", "nombre", "updatedAt") VALUES (?, ?, ?, ?, ?, ?)`,
+        oldBatch.id,
+        1,
+        '55566677788',
+        'HISTORICO',
+        'UNO',
+        new Date().toISOString()
+      );
+
+      // Ejecutar bootstrap() ahora con TODAS las migraciones (incluyendo ConceptDetail)
+      const secondBoot = await bootstrap({
+        dataDir: legacyDataDir,
+        migrationsDir: fullMigrationsDir,
+      });
+      expect(secondBoot.migrationsApplied).toContain(
+        '20261228113000_add_concept_details'
+      );
+
+      // Confirmar que los datos previos siguen intactos
+      const kept = await prisma.affiliate.findFirst({
+        where: { nss: '55566677788' },
+      });
+      expect(kept?.apellidoPaterno).toBe('HISTORICO');
+    } finally {
+      // Restaurar conexión Prisma antes de borrar el directorio temporal en Windows
+      await bootstrap({ dataDir });
+      fs.rmSync(legacyRoot, { recursive: true, force: true });
+    }
   });
 });

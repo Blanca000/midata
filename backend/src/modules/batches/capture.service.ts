@@ -208,9 +208,32 @@ async function onCaptureSaved(
       liquidezEfectiva: toDecimal(parsed.liquidezEfectiva),
       percepcionesActuales: toDecimal(parsed.percepcionesActuales),
       capacidadActualPct: toDecimal(parsed.capacidadActualPct),
+      totalConceptoGlobal:
+        parsed.totalConceptoGlobal !== null
+          ? toDecimal(parsed.totalConceptoGlobal)
+          : null,
       conceptoStatus: RECORD_STATUS.PROCESADO,
     },
   });
+
+  // Reemplazar filas estructuradas previas de conceptos al re-procesar
+  await tx.conceptDetail.deleteMany({ where: { affiliateId } });
+  if (parsed.concepts.length > 0) {
+    await tx.conceptDetail.createMany({
+      data: parsed.concepts.map((item, index) => ({
+        affiliateId,
+        sortOrder: index,
+        grupoFamiliar: item.grupoFamiliar,
+        concepto: item.concepto,
+        componente: item.componente,
+        fechaInicial: item.fechaInicial,
+        fechaFinal: item.fechaFinal,
+        porcentaje: new Prisma.Decimal(item.porcentaje.toString()),
+        dias: new Prisma.Decimal(item.dias.toString()),
+        importe: toDecimal(item.importe),
+      })),
+    });
+  }
 }
 
 export async function saveBatchCapturePage(

@@ -67,7 +67,7 @@ describe('parseDatosAfiliado', () => {
     expect(parsed.firstIdSolicitud).toBe('01');
     expect(parsed.solicitanteStatus).toBeNull();
 
-    expect(parsed.tipoPension).toBe('CE - CESANTIA');
+    expect(parsed.tipoPension).toBe('CE');
     expect(parsed.latestIdPago).toBe('807760311');
     expect(parsed.latestIdPeriodo).toBe('202612');
     expect(parsed.latestIdGrupoFamiliar).toBe('01');
@@ -168,33 +168,33 @@ describe('parseDatosAfiliado', () => {
         <div id="solsPensionLabel">
           <table>
             <tr>
-              <th>Número de Solicitud</th>
-              <th>Tipo</th>
-              <th>Subtipo</th>
+              <th>N&uacute;mero<br>de Solicitud</th>
+              <th>R&eacute;gimen</th>
+              <th>Rama</th>
+              <th>Tipo de<br>Pensi&oacute;n</th>
               <th>Estado</th>
-              <th>Del</th>
-              <th>Subdel</th>
-              <th>Fecha de Solicitud</th>
+              <th>Incidencia</th>
+              <th>Fecha de<br>Solicitud</th>
               <th>Ver Detalle</th>
             </tr>
             <tr>
-              <td>01</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>15/03/2024</td>
+              <td>01</td><td>73</td><td>IV</td><td>VI</td><td>TRAMITE</td><td>VG</td><td>15/03/2024</td>
               <td><a href="#" onclick="detalleSolicitudesPension('01')">Ver</a></td>
             </tr>
             <tr>
-              <td>05</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>02/01/2026</td>
+              <td>05</td><td>73</td><td>IV</td><td>  CE   \n  </td><td>TRAMITE</td><td>VG</td><td>02/01/2026</td>
               <td><a href="#" onclick="detalleSolicitudesPension('05')">Ver</a></td>
             </tr>
             <tr>
-              <td>09</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>28/12/2025</td>
+              <td>09</td><td>73</td><td>IV</td><td>IN</td><td>TRAMITE</td><td>VG</td><td>28/12/2025</td>
               <td><a href="#" onclick="detalleSolicitudesPension('09')">Ver</a></td>
             </tr>
             <tr>
-              <td>10</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td>31/02/2027</td>
+              <td>10</td><td>73</td><td>IV</td><td>VE</td><td>TRAMITE</td><td>VG</td><td>31/02/2027</td>
               <td><a href="#" onclick="detalleSolicitudesPension('10')">Ver</a></td>
             </tr>
             <tr>
-              <td>11</td><td>CE</td><td>-</td><td>TRAMITE</td><td>20</td><td>08</td><td></td>
+              <td>11</td><td>73</td><td>IV</td><td>OR</td><td>TRAMITE</td><td>VG</td><td></td>
               <td><a href="#" onclick="detalleSolicitudesPension('11')">Ver</a></td>
             </tr>
           </table>
@@ -206,26 +206,27 @@ describe('parseDatosAfiliado', () => {
     expect(parsed.nss).toBe('33816283635');
     expect(parsed.solicitudCount).toBe(5);
     expect(parsed.firstIdSolicitud).toBe('05');
+    expect(parsed.tipoPension).toBe('CE');
   });
 
-  it('breaks ties numerically by idSolicitud (12 > 9) and falls back when no dates are valid', () => {
+  it('breaks ties numerically by idSolicitud (12 > 9), handles empty/dash tipoPension as null without nomina fallback, and uses fixed index 3 without headers', () => {
     const htmlTie = `
       <html><body>
         <div id="solsPensionLabel">
           <table>
             <tr>
-              <th>Número de Solicitud</th><th>Col2</th><th>Col3</th><th>Col4</th><th>Col5</th><th>Col6</th><th>Fecha de Solicitud</th><th>Ver Detalle</th>
+              <th>Número de Solicitud</th><th>Col2</th><th>Col3</th><th>Tipo de<br>Pensión</th><th>Col5</th><th>Col6</th><th>Fecha de<br>Solicitud</th><th>Ver Detalle</th>
             </tr>
             <tr>
-              <td>9</td><td></td><td></td><td></td><td></td><td></td><td>10/06/2026</td>
+              <td>9</td><td></td><td></td><td>VI</td><td></td><td></td><td>10/06/2026</td>
               <td><a onclick="detalleSolicitudesPension('9')">Ver</a></td>
             </tr>
             <tr>
-              <td>12</td><td></td><td></td><td></td><td></td><td></td><td>10/06/2026</td>
+              <td>12</td><td></td><td></td><td>IN</td><td></td><td></td><td>10/06/2026</td>
               <td><a onclick="detalleSolicitudesPension('12')">Ver</a></td>
             </tr>
             <tr>
-              <td>2</td><td></td><td></td><td></td><td></td><td></td><td>10/06/2026</td>
+              <td>2</td><td></td><td></td><td>CE</td><td></td><td></td><td>10/06/2026</td>
               <td><a onclick="detalleSolicitudesPension('2')">Ver</a></td>
             </tr>
           </table>
@@ -235,24 +236,73 @@ describe('parseDatosAfiliado', () => {
     const parsedTie = parseDatosAfiliado(htmlTie);
     expect(parsedTie.solicitudCount).toBe(3);
     expect(parsedTie.firstIdSolicitud).toBe('12');
+    expect(parsedTie.tipoPension).toBe('IN');
+
+    // Celda vacía / con guiones debe devolver null aunque RESULTADOS DE NÓMINA traiga otro valor
+    const htmlEmptyPensionWithNomina = `
+      <html><body>
+        <div id="solsPensionLabel">
+          <table>
+            <tr>
+              <th>Número de Solicitud</th><th>Régimen</th><th>Rama</th><th>Tipo de<br>Pensión</th><th>Estado</th><th>Incidencia</th><th>Fecha de<br>Solicitud</th>
+            </tr>
+            <tr>
+              <td>04</td><td>73</td><td>IV</td><td>  -  </td><td></td><td></td><td>15/08/2026</td>
+            </tr>
+          </table>
+        </div>
+        <table>
+          <tr><th>Grupo</th><th>Régimen</th><th>Rama</th><th>Tipo Pensión</th><th>Periodo</th></tr>
+          <tr>
+            <td>01</td><td>73</td><td>IV</td><td>CE - CESANTIA</td><td>Agosto - 2026</td>
+            <td><img onclick="detallePagoNomina('123','03644912291','202608','01');"></td>
+          </tr>
+        </table>
+      </body></html>
+    `;
+    const parsedEmpty = parseDatosAfiliado(htmlEmptyPensionWithNomina);
+    expect(parsedEmpty.firstIdSolicitud).toBe('04');
+    expect(parsedEmpty.tipoPension).toBeNull();
+    expect(parsedEmpty.latestIdPago).toBe('123');
+
+    // Fragmento sin fila de encabezados -> respaldo por índice fijo (3 = Tipo de Pensión, 6 = Fecha de Solicitud)
+    const htmlNoHeaders = `
+      <html><body>
+        <div id="solsPensionLabel">
+          <table>
+            <tr>
+              <td>01</td><td>73</td><td>IV</td><td>VI</td><td></td><td></td><td>01/01/2024</td>
+              <td><a onclick="detalleSolicitudesPension('01')">Ver</a></td>
+            </tr>
+            <tr>
+              <td>02</td><td>73</td><td>IV</td><td>CE</td><td></td><td></td><td>15/09/2026</td>
+              <td><a onclick="detalleSolicitudesPension('02')">Ver</a></td>
+            </tr>
+          </table>
+        </div>
+      </body></html>
+    `;
+    const parsedNoHeaders = parseDatosAfiliado(htmlNoHeaders);
+    expect(parsedNoHeaders.firstIdSolicitud).toBe('02');
+    expect(parsedNoHeaders.tipoPension).toBe('CE');
 
     const htmlNoValidDates = `
       <html><body>
         <div id="solsPensionLabel">
           <table>
             <tr>
-              <th>Número de Solicitud</th><th>Col2</th><th>Col3</th><th>Col4</th><th>Col5</th><th>Col6</th><th>Fecha de Solicitud</th><th>Ver Detalle</th>
+              <th>Número de Solicitud</th><th>Col2</th><th>Col3</th><th>Tipo de<br>Pensión</th><th>Col5</th><th>Col6</th><th>Fecha de<br>Solicitud</th><th>Ver Detalle</th>
             </tr>
             <tr>
-              <td>8</td><td></td><td></td><td></td><td></td><td></td><td>N/A</td>
+              <td>8</td><td></td><td></td><td>VI</td><td></td><td></td><td>N/A</td>
               <td></td>
             </tr>
             <tr>
-              <td>15</td><td></td><td></td><td></td><td></td><td></td><td>31/04/2026</td>
+              <td>15</td><td></td><td></td><td>   </td><td></td><td></td><td>31/04/2026</td>
               <td></td>
             </tr>
             <tr>
-              <td>3</td><td></td><td></td><td></td><td></td><td></td><td></td>
+              <td>3</td><td></td><td></td><td>CE</td><td></td><td></td><td></td>
               <td></td>
             </tr>
           </table>
@@ -262,6 +312,7 @@ describe('parseDatosAfiliado', () => {
     const parsedFallback = parseDatosAfiliado(htmlNoValidDates);
     expect(parsedFallback.solicitudCount).toBe(3);
     expect(parsedFallback.firstIdSolicitud).toBe('15');
+    expect(parsedFallback.tipoPension).toBeNull();
   });
 });
 
@@ -438,5 +489,103 @@ describe('parseDetalleConcepto', () => {
     expect(parsed.liquidezEfectiva).toBe(0);
     expect(parsed.percepcionesActuales).toBe(-536.68);
     expect(parsed.capacidadActualPct).toBe(0);
+    expect(parsed.totalConceptoGlobal).toBe(0);
+    expect(parsed.concepts).toHaveLength(2);
+  });
+
+  it('extracts structured concept rows and totalConceptoGlobal from space-separated text (Detalle Concepto.md) without truncating names', () => {
+    const spaceSample = `
+      Detalle Concepto
+
+      Grupo Familiar  Concepto    Componente  Fecha Inicial   Fecha Final Porcentaje  Dias    Importe
+
+      01  002 - AGUINALDO 00  01/11/2026  30/11/2026  100 30  $ 5,731.79
+
+      01  301 - PRESTAMO  00  01/11/2026  30/11/2026  0   0   -$ 536.68
+
+      01  013 - PAGO ORDINARIO    00  01/11/2026  30/11/2026  100 30  $ 5,731.79
+
+      01  007 - A. ASIST. 164-IV O V  00  01/11/2026  30/11/2026  15  30  $ 859.77
+
+      TOTAL CONCEPTO GLOBAL $ 11,786.67
+    `;
+
+    const parsed = parseDetalleConcepto(spaceSample);
+    expect(parsed.totalConceptoGlobal).toBe(11786.67);
+    expect(parsed.concepts).toHaveLength(4);
+    expect(parsed.concepts).toEqual([
+      {
+        grupoFamiliar: '01',
+        concepto: '002 - AGUINALDO',
+        componente: '00',
+        fechaInicial: '01/11/2026',
+        fechaFinal: '30/11/2026',
+        porcentaje: 100,
+        dias: 30,
+        importe: 5731.79,
+      },
+      {
+        grupoFamiliar: '01',
+        concepto: '301 - PRESTAMO',
+        componente: '00',
+        fechaInicial: '01/11/2026',
+        fechaFinal: '30/11/2026',
+        porcentaje: 0,
+        dias: 0,
+        importe: -536.68,
+      },
+      {
+        grupoFamiliar: '01',
+        concepto: '013 - PAGO ORDINARIO',
+        componente: '00',
+        fechaInicial: '01/11/2026',
+        fechaFinal: '30/11/2026',
+        porcentaje: 100,
+        dias: 30,
+        importe: 5731.79,
+      },
+      {
+        grupoFamiliar: '01',
+        concepto: '007 - A. ASIST. 164-IV O V',
+        componente: '00',
+        fechaInicial: '01/11/2026',
+        fechaFinal: '30/11/2026',
+        porcentaje: 15,
+        dias: 30,
+        importe: 859.77,
+      },
+    ]);
+  });
+
+  it('extracts structured concept rows and totalConceptoGlobal from SISTRAP HTML table', () => {
+    const htmlSample = `
+      <html><body>
+        <table>
+          <tr>
+            <th>Grupo Familiar</th><th>Concepto</th><th>Componente</th>
+            <th>Fecha Inicial</th><th>Fecha Final</th><th>Porcentaje</th><th>Dias</th><th>Importe</th>
+          </tr>
+          <tr>
+            <td>01</td><td>002 - AGUINALDO</td><td>00</td>
+            <td>01/11/2026</td><td>30/11/2026</td><td>100</td><td>30</td><td>$ 5,731.79</td>
+          </tr>
+          <tr>
+            <td>01</td><td>301 - PRESTAMO</td><td>00</td>
+            <td>01/11/2026</td><td>30/11/2026</td><td>0</td><td>0</td><td>$ -536.68</td>
+          </tr>
+          <tr>
+            <td colspan="7">TOTAL CONCEPTO GLOBAL</td>
+            <td>$ 5,195.11</td>
+          </tr>
+        </table>
+      </body></html>
+    `;
+
+    const parsed = parseDetalleConcepto(htmlSample);
+    expect(parsed.totalConceptoGlobal).toBe(5195.11);
+    expect(parsed.concepts).toHaveLength(2);
+    expect(parsed.concepts[0].grupoFamiliar).toBe('01');
+    expect(parsed.concepts[0].componente).toBe('00');
+    expect(parsed.concepts[1].importe).toBe(-536.68);
   });
 });

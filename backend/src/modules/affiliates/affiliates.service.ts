@@ -6,6 +6,7 @@ import { PHONE_STATUS } from './status.constants';
 import { buildAffiliateLinks } from './url-builder';
 import { normalizeMexicanPhone } from './phone';
 import { parseDatosSolicitante } from './parsers/datos-solicitante.parser';
+import { parseDetalleConcepto } from './parsers/detalle-concepto.parser';
 import {
   buildCrmLoanId,
   calculateCrmInstallments,
@@ -396,6 +397,9 @@ export async function exportBatchToExcel(batchId: number): Promise<{
       loans: {
         orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
       },
+      conceptDetails: {
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      },
     },
   });
 
@@ -429,9 +433,6 @@ export async function exportBatchToExcel(batchId: number): Promise<{
     'Estado',
     'Teléfono',
     'Correo electrónico',
-    'Liquidez Efectiva',
-    'Percepciones Actuales',
-    'Capacidad Actual [%]',
   ];
 
   for (let i = 1; i <= maxLoans; i++) {
@@ -444,31 +445,52 @@ export async function exportBatchToExcel(batchId: number): Promise<{
     );
   }
 
+  const styleHeaderRow = (row: ExcelJS.Row) => {
+    row.height = 24;
+    row.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF184BA1' },
+      };
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FF0F3575' } },
+        bottom: { style: 'thin', color: { argb: 'FF0F3575' } },
+        left: { style: 'thin', color: { argb: 'FF0F3575' } },
+        right: { style: 'thin', color: { argb: 'FF0F3575' } },
+      };
+    });
+  };
+
   const headerRow = sheet.addRow(headers);
-  headerRow.height = 24;
-  headerRow.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF184BA1' },
-    };
-    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-    cell.border = {
-      top: { style: 'thin', color: { argb: 'FF0F3575' } },
-      bottom: { style: 'thin', color: { argb: 'FF0F3575' } },
-      left: { style: 'thin', color: { argb: 'FF0F3575' } },
-      right: { style: 'thin', color: { argb: 'FF0F3575' } },
-    };
-  });
+  styleHeaderRow(headerRow);
 
   const CURRENCY_FMT = '$ #,##0.00';
-  const PERCENT_FMT = '0.00%';
+  const SIGNED_CURRENCY_FMT = '$ #,##0.00;-$ #,##0.00;$ 0.00';
+
+  // Preparar hoja 2: "Detalle concepto" (12 columnas exactas)
+  const conceptSheet = workbook.addWorksheet('Detalle concepto', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+  const conceptHeaders = [
+    'CURP',
+    'NSS',
+    'Nombre completo',
+    'Grupo Familiar',
+    'Concepto',
+    'Componente',
+    'Fecha Inicial',
+    'Fecha Final',
+    'Porcentaje',
+    'Dias',
+    'Importe',
+    'Total Concepto Global',
+  ];
+  styleHeaderRow(conceptSheet.addRow(conceptHeaders));
 
   for (const affiliate of affiliates) {
-    const liquidez = toNullableNumber(affiliate.liquidezEfectiva);
-    const percepciones = toNullableNumber(affiliate.percepcionesActuales);
-    const capacidad = toNullableNumber(affiliate.capacidadActualPct);
     const personal = resolveExportPersonalData(affiliate);
 
     const rowValues: Array<string | number | null> = [
@@ -488,9 +510,6 @@ export async function exportBatchToExcel(batchId: number): Promise<{
       affiliate.entidad ?? '',
       affiliate.telefono ?? '',
       affiliate.correo ?? '',
-      liquidez,
-      percepciones,
-      capacidad !== null ? Number((capacidad / 100).toFixed(4)) : null,
     ];
 
     for (let i = 0; i < maxLoans; i++) {
@@ -509,20 +528,10 @@ export async function exportBatchToExcel(batchId: number): Promise<{
     }
 
     const row = sheet.addRow(rowValues);
-    // Formato moneda/porcentaje para columnas fijas 17, 18, 19
-    if (liquidez !== null) {
-      row.getCell(17).numFmt = CURRENCY_FMT;
-    }
-    if (percepciones !== null) {
-      row.getCell(18).numFmt = CURRENCY_FMT;
-    }
-    if (capacidad !== null) {
-      row.getCell(19).numFmt = PERCENT_FMT;
-    }
 
-    // Formato moneda para columnas dinámicas de préstamos
+    // Formato moneda para columnas dinámicas de préstamos (arrancan en columna 17)
     for (let i = 0; i < maxLoans; i++) {
-      const baseCol = 20 + i * 5;
+      const baseCol = 17 + i * 5;
       const loan = affiliate.loans[i];
       if (loan) {
         row.getCell(baseCol + 2).numFmt = CURRENCY_FMT;
@@ -534,9 +543,91 @@ export async function exportBatchToExcel(batchId: number): Promise<{
     // Preservar NSS y C.P. como texto
     row.getCell(4).numFmt = '@';
     row.getCell(12).numFmt = '@';
+
+    // Poblar hoja 2: usar ConceptDetail estructurado o respaldar parseando rawDetalleConcepto al vuelo
+    let conceptItems: Array<{
+      grupoFamiliar: string;
+      concepto: string;
+      componente: string;
+      fechaInicial: string;
+      fechaFinal: string;
+      porcentaje: number;
+      dias: number;
+      importe: number;
+    }> = [];
+    let totalConceptoGlobal: number | null =
+      affiliate.totalConceptoGlobal !== null &&
+      affiliate.totalConceptoGlobal !== undefined
+        ? Number(affiliate.totalConceptoGlobal)
+        : null;
+
+    if (affiliate.conceptDetails.length > 0) {
+      conceptItems = affiliate.conceptDetails.map((detail) => ({
+        grupoFamiliar: detail.grupoFamiliar,
+        concepto: detail.concepto,
+        componente: detail.componente,
+        fechaInicial: detail.fechaInicial,
+        fechaFinal: detail.fechaFinal,
+        porcentaje: Number(detail.porcentaje),
+        dias: Number(detail.dias),
+        importe: Number(detail.importe),
+      }));
+    } else if (affiliate.rawDetalleConcepto?.trim()) {
+      const parsedLegacy = parseDetalleConcepto(affiliate.rawDetalleConcepto);
+      conceptItems = parsedLegacy.concepts;
+      if (totalConceptoGlobal === null) {
+        totalConceptoGlobal = parsedLegacy.totalConceptoGlobal;
+      }
+    }
+
+    if (conceptItems.length > 0) {
+      const fullName = [
+        personal.apellidoPaterno,
+        personal.apellidoMaterno,
+        personal.nombre,
+      ]
+        .map((part) => part.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join(' ');
+      const curpText = affiliate.curp?.trim() ?? '';
+      const nssText = affiliate.nss.trim();
+
+      for (const item of conceptItems) {
+        const conceptRow = conceptSheet.addRow([
+          curpText,
+          nssText,
+          fullName,
+          String(item.grupoFamiliar),
+          item.concepto,
+          String(item.componente),
+          item.fechaInicial,
+          item.fechaFinal,
+          Number(item.porcentaje),
+          Number(item.dias),
+          Number(item.importe),
+          totalConceptoGlobal !== null ? Number(totalConceptoGlobal) : null,
+        ]);
+
+        // Texto estricto para preservar ceros a la izquierda
+        conceptRow.getCell(1).numFmt = '@';
+        conceptRow.getCell(2).numFmt = '@';
+        conceptRow.getCell(4).numFmt = '@';
+        conceptRow.getCell(6).numFmt = '@';
+        conceptRow.getCell(7).numFmt = '@';
+        conceptRow.getCell(8).numFmt = '@';
+
+        // Números reales en Excel para permitir sumas y filtros
+        conceptRow.getCell(9).numFmt = 'General';
+        conceptRow.getCell(10).numFmt = 'General';
+        conceptRow.getCell(11).numFmt = SIGNED_CURRENCY_FMT;
+        if (totalConceptoGlobal !== null) {
+          conceptRow.getCell(12).numFmt = SIGNED_CURRENCY_FMT;
+        }
+      }
+    }
   }
 
-  // Ajustar ancho de columnas automáticamente
+  // Ajustar ancho de columnas automáticamente (Hoja 1)
   sheet.columns.forEach((column, idx) => {
     const headerLength = headers[idx]?.length ?? 12;
     let maxLen = Math.min(Math.max(headerLength + 2, 10), 42);
@@ -548,14 +639,28 @@ export async function exportBatchToExcel(batchId: number): Promise<{
       maxLen = 22;
     } else if (idx === 9) {
       maxLen = 30;
-    } else if (idx >= 16 && idx <= 18) {
-      maxLen = 20;
-    } else if (idx >= 19) {
-      const offset = (idx - 19) % 5;
+    } else if (idx >= 16) {
+      const offset = (idx - 16) % 5;
       maxLen = offset === 0 ? 30 : offset === 1 ? 14 : 18;
     }
     column.width = maxLen;
   });
+
+  // Anchos de columnas (Hoja 2: "Detalle concepto")
+  conceptSheet.columns = [
+    { width: 22 }, // CURP
+    { width: 14 }, // NSS
+    { width: 34 }, // Nombre completo
+    { width: 16 }, // Grupo Familiar
+    { width: 32 }, // Concepto
+    { width: 13 }, // Componente
+    { width: 14 }, // Fecha Inicial
+    { width: 14 }, // Fecha Final
+    { width: 12 }, // Porcentaje
+    { width: 10 }, // Dias
+    { width: 16 }, // Importe
+    { width: 22 }, // Total Concepto Global
+  ];
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   const buffer = Buffer.from(arrayBuffer);

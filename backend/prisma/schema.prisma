@@ -63,10 +63,11 @@ model Affiliate {
   latestIdPago            String?
   latestIdPeriodo         String?
   latestIdGrupoFamiliar   String?
-  liquidezEfectiva        Decimal?
-  percepcionesActuales    Decimal?
-  capacidadActualPct      Decimal?
-  rawDatosAfiliado        String?
+  liquidezEfectiva           Decimal?
+  percepcionesActuales       Decimal?
+  capacidadActualPct         Decimal?
+  totalConceptoGlobal        Decimal?
+  rawDatosAfiliado           String?
   rawDatosAfiliadoHash    String?
   rawDatosSolicitante     String?
   rawDatosSolicitanteHash String?
@@ -76,8 +77,9 @@ model Affiliate {
   solicitanteStatus       String        @default("PENDIENTE")
   conceptoStatus          String        @default("PENDIENTE")
   createdAt               DateTime      @default(now())
-  updatedAt               DateTime      @updatedAt
-  loans                   Loan[]
+  updatedAt                  DateTime        @updatedAt
+  loans                      Loan[]
+  conceptDetails             ConceptDetail[]
 
   @@unique([batchId, nss])
   @@unique([batchId, rowNumber])
@@ -97,6 +99,23 @@ model Loan {
   importePrestamo  Decimal
   descuentoMensual Decimal
   saldoPendiente   Decimal
+
+  @@index([affiliateId])
+}
+
+model ConceptDetail {
+  id            Int       @id @default(autoincrement())
+  affiliateId   Int
+  affiliate     Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  sortOrder     Int       @default(0)
+  grupoFamiliar String
+  concepto      String
+  componente    String
+  fechaInicial  String
+  fechaFinal    String
+  porcentaje    Decimal
+  dias          Decimal
+  importe       Decimal
 
   @@index([affiliateId])
 }
