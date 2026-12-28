@@ -79,7 +79,7 @@ describe('parseDatosAfiliado', () => {
     expect(loan.contrato).toBe('01242002493-7');
     expect(loan.estado).toBe('Préstamo en recuperación');
     expect(loan.fechaAlta.toISOString().slice(0, 10)).toBe('2024-02-06');
-    expect(loan.importePrestamo).toBe(175267.2);
+    expect(loan.importePrestamo).toBeNull();
     expect(loan.descuentoMensual).toBe(2921.12);
     expect(loan.saldoPendiente).toBe(75949.12);
   });
@@ -129,7 +129,7 @@ describe('parseDatosAfiliado', () => {
 
     expect(parsed.loans).toHaveLength(1);
     expect(parsed.loans[0].financiera).toBe('FINANCIERA ACTIVA');
-    expect(parsed.loans[0].importePrestamo).toBe(10000);
+    expect(parsed.loans[0].importePrestamo).toBeNull();
     expect(parsed.loans[0].descuentoMensual).toBe(500);
     expect(parsed.loans[0].saldoPendiente).toBe(8500);
   });

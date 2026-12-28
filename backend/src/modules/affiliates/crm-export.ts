@@ -28,27 +28,36 @@ export function buildCrmAmountCode(amount: number): string {
 }
 
 /**
- * Construye el ID único de préstamo para CRM: "{nss}-{AAMMDD}-{amountCode}".
+ * Construye el ID único de préstamo para CRM:
+ * - Si existe amount: "{nss}-{AAMMDD}-{amountCode}"
+ * - Si amount es null: "{nss}-{AAMMDD}" (sin guion final)
  */
 export function buildCrmLoanId(
   nss: string,
   fechaAlta: Date,
-  amount: number
+  amount: number | null
 ): string {
   const cleanNss = nss.trim().padStart(11, '0');
   const datePart = formatDateYYMMDD(fechaAlta);
+  if (amount === null || amount === undefined) {
+    return `${cleanNss}-${datePart}`;
+  }
   const amountCode = buildCrmAmountCode(amount);
   return `${cleanNss}-${datePart}-${amountCode}`;
 }
 
 /**
  * Precalcula las mensualidades con la misma fórmula de Excel:
- * deduote > 0 ? Math.round((amount * 1.8) / deduote) : 0
+ * - Si amount es null: devuelve null
+ * - deduote > 0 ? Math.round((amount * 1.8) / deduote) : 0
  */
 export function calculateCrmInstallments(
-  amount: number,
+  amount: number | null,
   deduote: number
-): number {
+): number | null {
+  if (amount === null || amount === undefined) {
+    return null;
+  }
   if (deduote <= 0) {
     return 0;
   }

@@ -197,18 +197,35 @@ export async function bootstrap(
       }
 
       const sql = fs.readFileSync(sqlPath, 'utf8');
-      const statements = splitSqlStatements(sql);
+      const allStatements = splitSqlStatements(sql);
+      const foreignKeysToggleRe = /^PRAGMA\s+foreign_keys\s*=\s*(OFF|ON|0|1)\s*$/i;
+      const needsForeignKeysOff = allStatements.some((stmt) =>
+        /^PRAGMA\s+foreign_keys\s*=\s*(OFF|0)\s*$/i.test(stmt)
+      );
+      const txStatements = needsForeignKeysOff
+        ? allStatements.filter((stmt) => !foreignKeysToggleRe.test(stmt))
+        : allStatements;
 
-      await client.$transaction(async (tx) => {
-        for (const stmt of statements) {
-          await tx.$executeRawUnsafe(stmt);
+      if (needsForeignKeysOff) {
+        await client.$executeRawUnsafe('PRAGMA foreign_keys = OFF;');
+      }
+
+      try {
+        await client.$transaction(async (tx) => {
+          for (const stmt of txStatements) {
+            await tx.$executeRawUnsafe(stmt);
+          }
+          await tx.$executeRawUnsafe(
+            'INSERT INTO "_midata_migrations" ("name", "appliedAt") VALUES (?, ?);',
+            migrationName,
+            new Date().toISOString()
+          );
+        });
+      } finally {
+        if (needsForeignKeysOff) {
+          await client.$executeRawUnsafe('PRAGMA foreign_keys = ON;');
         }
-        await tx.$executeRawUnsafe(
-          'INSERT INTO "_midata_migrations" ("name", "appliedAt") VALUES (?, ?);',
-          migrationName,
-          new Date().toISOString()
-        );
-      });
+      }
 
       migrationsApplied.push(migrationName);
     }

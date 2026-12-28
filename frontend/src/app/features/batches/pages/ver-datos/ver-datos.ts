@@ -83,6 +83,8 @@ export class VerDatos implements OnInit {
   readonly loanAmountError = signal<string | null>(null);
   readonly copiedRowId = signal<number | null>(null);
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly detailUrlCopied = signal<boolean>(false);
+  private detailCopiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly showUrlColumns = computed(
     () => this.activeFilter() === 'pendientes_url'
@@ -121,6 +123,13 @@ export class VerDatos implements OnInit {
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      if (this.detailCopiedTimer) {
+        clearTimeout(this.detailCopiedTimer);
+        this.detailCopiedTimer = null;
+      }
+    });
+
     this.search$
       .pipe(
         debounceTime(250),
@@ -337,19 +346,49 @@ export class VerDatos implements OnInit {
     this.openDetail(row);
   }
 
+  async copyDetailCurpLink(url: string | null): Promise<void> {
+    if (!url) {
+      return;
+    }
+    const ok = await copyToClipboard(url);
+    if (!ok) {
+      return;
+    }
+    this.detailUrlCopied.set(true);
+    if (this.detailCopiedTimer) {
+      clearTimeout(this.detailCopiedTimer);
+    }
+    this.detailCopiedTimer = setTimeout(() => {
+      this.detailUrlCopied.set(false);
+      this.detailCopiedTimer = null;
+    }, 2000);
+  }
+
+  private resetDetailCopiedState(): void {
+    if (this.detailCopiedTimer) {
+      clearTimeout(this.detailCopiedTimer);
+      this.detailCopiedTimer = null;
+    }
+    this.detailUrlCopied.set(false);
+  }
+
   openDetail(row: AffiliateRecordItem): void {
     this.selectedRecord.set(row);
     this.cancelEditLoanAmount();
+    this.resetDetailCopiedState();
   }
 
   closeDetail(): void {
     this.selectedRecord.set(null);
     this.cancelEditLoanAmount();
+    this.resetDetailCopiedState();
   }
 
   startEditLoanAmount(loan: LoanItem): void {
     this.editingLoanId.set(loan.id);
-    this.loanAmountDraft.set(loan.importePrestamo.toFixed(2));
+    this.loanAmountDraft.set(
+      loan.importePrestamo !== null ? loan.importePrestamo.toFixed(2) : ''
+    );
     this.loanAmountError.set(null);
   }
 
@@ -364,10 +403,14 @@ export class VerDatos implements OnInit {
       return;
     }
 
-    const parsed = this.parseCurrencyInput(this.loanAmountDraft());
-    if (parsed === null || parsed < 0) {
-      this.loanAmountError.set('Ingresa un importe numérico válido (>= 0).');
-      return;
+    const trimmedDraft = this.loanAmountDraft().trim();
+    let parsed: number | null = null;
+    if (trimmedDraft !== '') {
+      parsed = this.parseCurrencyInput(trimmedDraft);
+      if (parsed === null || parsed < 0) {
+        this.loanAmountError.set('Ingresa un importe numérico válido (>= 0) o deja vacío.');
+        return;
+      }
     }
 
     this.savingLoanId.set(loan.id);

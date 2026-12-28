@@ -58,7 +58,7 @@ export interface LoanItem {
   contrato: string;
   estado: string;
   fechaAlta: string;
-  importePrestamo: number;
+  importePrestamo: number | null;
   descuentoMensual: number;
   saldoPendiente: number;
 }

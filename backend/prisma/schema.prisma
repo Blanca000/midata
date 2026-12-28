@@ -96,7 +96,7 @@ model Loan {
   contrato         String
   estado           String
   fechaAlta        DateTime
-  importePrestamo  Decimal
+  importePrestamo  Decimal?
   descuentoMensual Decimal
   saldoPendiente   Decimal
 

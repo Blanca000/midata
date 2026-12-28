@@ -141,20 +141,57 @@ async function onCaptureSaved(
       data: updateData,
     });
 
+    // Conservar importes editados manualmente al re-capturar (emparejando por contrato o financiera|fechaAlta)
+    const previousLoans = await tx.loan.findMany({
+      where: { affiliateId },
+      select: {
+        contrato: true,
+        financiera: true,
+        fechaAlta: true,
+        importePrestamo: true,
+      },
+    });
+
+    const editedByContract = new Map<string, Prisma.Decimal>();
+    const editedByFallback = new Map<string, Prisma.Decimal>();
+    for (const prev of previousLoans) {
+      if (prev.importePrestamo === null) {
+        continue;
+      }
+      const contractKey = prev.contrato.trim().toUpperCase();
+      if (contractKey) {
+        editedByContract.set(contractKey, prev.importePrestamo);
+      }
+      const fallbackKey = `${prev.financiera.trim().toUpperCase()}|${prev.fechaAlta.toISOString().slice(0, 10)}`;
+      editedByFallback.set(fallbackKey, prev.importePrestamo);
+    }
+
     // Reemplazar préstamos previos del afiliado al re-procesar
     await tx.loan.deleteMany({ where: { affiliateId } });
     if (parsed.loans.length > 0) {
       await tx.loan.createMany({
-        data: parsed.loans.map((loan) => ({
-          affiliateId,
-          financiera: loan.financiera,
-          contrato: loan.contrato,
-          estado: loan.estado,
-          fechaAlta: loan.fechaAlta,
-          importePrestamo: toDecimal(loan.importePrestamo),
-          descuentoMensual: toDecimal(loan.descuentoMensual),
-          saldoPendiente: toDecimal(loan.saldoPendiente),
-        })),
+        data: parsed.loans.map((loan) => {
+          const contractKey = loan.contrato.trim().toUpperCase();
+          const fallbackKey = `${loan.financiera.trim().toUpperCase()}|${loan.fechaAlta.toISOString().slice(0, 10)}`;
+          const preservedImporte =
+            (contractKey ? editedByContract.get(contractKey) : undefined) ??
+            editedByFallback.get(fallbackKey) ??
+            null;
+
+          return {
+            affiliateId,
+            financiera: loan.financiera,
+            contrato: loan.contrato,
+            estado: loan.estado,
+            fechaAlta: loan.fechaAlta,
+            importePrestamo:
+              loan.importePrestamo !== null
+                ? toDecimal(loan.importePrestamo)
+                : preservedImporte,
+            descuentoMensual: toDecimal(loan.descuentoMensual),
+            saldoPendiente: toDecimal(loan.saldoPendiente),
+          };
+        }),
       });
     }
     return;

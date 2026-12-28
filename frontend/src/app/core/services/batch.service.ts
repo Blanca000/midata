@@ -104,7 +104,7 @@ export class BatchService {
     );
   }
 
-  updateLoanImporte(loanId: number, importePrestamo: number) {
+  updateLoanImporte(loanId: number, importePrestamo: number | null) {
     return this.http.patch<LoanItem & { affiliateId: number }>(
       `${API_CONFIG.baseUrl}/affiliates/loans/${loanId}`,
       { importePrestamo }

@@ -435,6 +435,40 @@
           </dl>
         </section>
 
+        <!-- Bloque discreto: Copiar URL de Datos Afiliado (CURP) -->
+        <div
+          class="flex flex-wrap items-center justify-between gap-gutter-sm bg-surface-subtle border border-border-subtle rounded px-gutter-md py-gutter-sm"
+        >
+          <span class="font-body text-label-sm text-on-surface-muted">
+            URL de Datos Afiliado (CURP)
+          </span>
+
+          @if (detail.linkCurp) {
+            <button
+              type="button"
+              (click)="copyDetailCurpLink(detail.linkCurp)"
+              [attr.aria-label]="'Copiar URL de Datos Afiliado para registro ' + detail.rowNumber"
+              class="inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle bg-surface text-primary hover:bg-primary-container px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                {{ detailUrlCopied() ? 'check' : 'content_copy' }}
+              </span>
+              <span>{{ detailUrlCopied() ? 'URL copiada' : 'Copiar URL' }}</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              disabled
+              class="inline-flex items-center justify-center gap-gutter-xs rounded border border-border-subtle/70 bg-surface-subtle text-text-secondary px-gutter-sm py-gutter-xs font-body text-label-sm opacity-70 cursor-not-allowed"
+            >
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
+                link_off
+              </span>
+              <span>Sin URL disponible</span>
+            </button>
+          }
+        </div>
+
         <!-- Bloque 2: Sub-tabla vertical de Préstamos -->
         <section aria-labelledby="loans-heading" class="flex flex-col gap-gutter-sm">
           <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-xs">
@@ -497,6 +531,7 @@
                               <input
                                 type="text"
                                 inputmode="decimal"
+                                placeholder="Vacío o importe"
                                 [attr.aria-label]="'Editar importe préstamo ' + (idx + 1)"
                                 [ngModel]="loanAmountDraft()"
                                 (ngModelChange)="loanAmountDraft.set($event)"

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrap } from '../../config/bootstrap';
 import { prisma } from '../../config/prisma';
 import { saveBatchCapturePage } from '../batches/capture.service';
+import { updateLoanAmountSchema } from './affiliates.schema';
 import {
   exportBatchContactsToExcel,
   exportBatchCrmToExcel,
@@ -13,6 +14,7 @@ import {
   getAffiliateDetailById,
   listBatchRecords,
   resolveExportPersonalData,
+  updateLoanImporte,
 } from './affiliates.service';
 import { PHONE_STATUS, RECORD_STATUS } from './status.constants';
 
@@ -691,5 +693,214 @@ describe('exporters use Datos del Solicitante personal fields without altering U
     expect(listItem1.totalConceptoGlobal).toBe(11786.67);
     expect(listItem1.conceptDetails).toHaveLength(2);
     expect(listItem1.conceptDetails[0].concepto).toBe('002 - AGUINALDO');
+  });
+
+  it('stores null importePrestamo on capture, preserves manually edited amount on re-capture, validates Zod null/"", and exports blank cells in Full/CRM', async () => {
+    // Validación Zod (no coercionar "" a 0)
+    expect(updateLoanAmountSchema.parse({ importePrestamo: null })).toEqual({
+      importePrestamo: null,
+    });
+    expect(updateLoanAmountSchema.parse({ importePrestamo: '' })).toEqual({
+      importePrestamo: null,
+    });
+    expect(updateLoanAmountSchema.parse({ importePrestamo: '   ' })).toEqual({
+      importePrestamo: null,
+    });
+    expect(updateLoanAmountSchema.parse({ importePrestamo: 0 })).toEqual({
+      importePrestamo: 0,
+    });
+    expect(updateLoanAmountSchema.parse({ importePrestamo: '12500.5' })).toEqual({
+      importePrestamo: 12500.5,
+    });
+    expect(
+      updateLoanAmountSchema.safeParse({ importePrestamo: -1 }).success
+    ).toBe(false);
+    expect(
+      updateLoanAmountSchema.safeParse({ importePrestamo: 'abc' }).success
+    ).toBe(false);
+
+    const admin = await prisma.user.findFirstOrThrow();
+    const loanBatch = await prisma.databaseBatch.create({
+      data: {
+        name: 'Lote Importe Nullable',
+        fileName: 'nullable_loan.xlsx',
+        totalRecords: 1,
+        createdById: admin.id,
+      },
+    });
+    const aff = await prisma.affiliate.create({
+      data: {
+        batchId: loanBatch.id,
+        rowNumber: 1,
+        nss: '03644912299',
+        curp: 'ZZZZ700101HNLXXX09',
+      },
+    });
+
+    const buildLoanHtml = (includeSecondLoan: boolean) => `
+      <html><body>
+        <input type="hidden" name="nss" value="0364491229">
+        <input type="hidden" name="verificador" value="9">
+        <table>
+          <tr>
+            <th>Entidad Financiera</th><th>Número de Contrato</th><th>Estado del Préstamo</th>
+            <th>Fecha Alta</th><th>Importe Préstamo Con Intereses</th><th>Descuento Mensual</th><th>Saldo Pendiente</th>
+          </tr>
+          <tr>
+            <td>BANCO UNO</td><td>C-EDIT</td><td>Préstamo otorgado</td>
+            <td>23/07/2025</td><td>$175.267,20</td><td>$776,77</td><td>$34.177,88</td>
+          </tr>
+          ${
+            includeSecondLoan
+              ? `<tr>
+                  <td>BANCO DOS</td><td>C-NEW</td><td>Préstamo en recuperación</td>
+                  <td>10/08/2025</td><td>$90.000,00</td><td>$1.500,00</td><td>$60.000,00</td>
+                </tr>`
+              : ''
+          }
+        </table>
+      </body></html>
+    `;
+
+    // 1) Captura inicial -> importePrestamo siempre null aunque SISTRAP traiga $175.267,20
+    await saveBatchCapturePage(loanBatch.id, 'afiliado', [
+      { affiliateId: aff.id, rawText: buildLoanHtml(false) },
+    ]);
+
+    let detail = await getAffiliateDetailById(aff.id);
+    expect(detail.loans).toHaveLength(1);
+    expect(detail.loans[0].importePrestamo).toBeNull();
+    expect(detail.loans[0].descuentoMensual).toBe(776.77);
+
+    // Exportar con importe null -> celda vacía con formato moneda en Completo, y {nss}-{AAMMDD} en CRM
+    const fullNull = await exportBatchToExcel(loanBatch.id);
+    const wbFullNull = new ExcelJS.Workbook();
+    await wbFullNull.xlsx.load(fullNull.buffer as unknown as ArrayBuffer);
+    const s1Null = wbFullNull.getWorksheet('Afiliados')!;
+    expect(s1Null.getRow(2).getCell(19).value).toBeNull();
+    expect(s1Null.getRow(2).getCell(19).numFmt).toBe('$ #,##0.00');
+
+    const crmNull = await exportBatchCrmToExcel(loanBatch.id);
+    const wbCrmNull = new ExcelJS.Workbook();
+    await wbCrmNull.xlsx.load(crmNull.buffer as unknown as ArrayBuffer);
+    const sCrmNull = wbCrmNull.getWorksheet('Hoja1')!;
+    expect(sCrmNull.getRow(2).getCell(1).value).toBe('03644912299-250723');
+    expect(sCrmNull.getRow(2).getCell(5).value).toBeNull();
+
+    // 2) Editar manualmente importePrestamo del préstamo C-EDIT vía updateLoanImporte
+    const edited = await updateLoanImporte(detail.loans[0].id, 46606.2);
+    expect(edited.importePrestamo).toBe(46606.2);
+
+    // 3) Re-capturar agregando un segundo préstamo -> C-EDIT conserva 46606.2, C-NEW queda en null
+    await saveBatchCapturePage(loanBatch.id, 'afiliado', [
+      { affiliateId: aff.id, rawText: buildLoanHtml(true) },
+    ]);
+
+    detail = await getAffiliateDetailById(aff.id);
+    expect(detail.loans).toHaveLength(2);
+    const loanEdited = detail.loans.find((l) => l.contrato === 'C-EDIT')!;
+    const loanNew = detail.loans.find((l) => l.contrato === 'C-NEW')!;
+    expect(loanEdited.importePrestamo).toBe(46606.2);
+    expect(loanNew.importePrestamo).toBeNull();
+
+    // Exportar CRM con ambos -> primero con amountCode + result=108, segundo sin sufijo y amount null
+    const crmMixed = await exportBatchCrmToExcel(loanBatch.id);
+    const wbCrmMixed = new ExcelJS.Workbook();
+    await wbCrmMixed.xlsx.load(crmMixed.buffer as unknown as ArrayBuffer);
+    const sCrmMixed = wbCrmMixed.getWorksheet('Hoja1')!;
+    expect(sCrmMixed.getRow(2).getCell(1).value).toBe('03644912299-250723-466062');
+    expect(sCrmMixed.getRow(2).getCell(5).value).toBe(46606.2);
+    expect(sCrmMixed.getRow(2).getCell(8).value).toMatchObject({
+      result: 108,
+    });
+    expect(sCrmMixed.getRow(3).getCell(1).value).toBe('03644912299-250810');
+    expect(sCrmMixed.getRow(3).getCell(5).value).toBeNull();
+
+    // Permitir limpiar de vuelta a null con PATCH
+    const cleared = await updateLoanImporte(loanEdited.id, null);
+    expect(cleared.importePrestamo).toBeNull();
+  });
+
+  it('applies make_loan_importe_nullable migration cleanly via bootstrap() preserving existing loans', async () => {
+    const legacyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'midata-loan-mig-'));
+    const legacyDataDir = path.join(legacyRoot, 'data');
+    const tempMigrationsDir = path.join(legacyRoot, 'migrations');
+    const fullMigrationsDir = path.resolve(
+      __dirname,
+      '../../../prisma/migrations'
+    );
+
+    try {
+      fs.mkdirSync(tempMigrationsDir, { recursive: true });
+      for (const entry of fs.readdirSync(fullMigrationsDir)) {
+        if (entry === '20261228141500_make_loan_importe_nullable') {
+          continue;
+        }
+        const src = path.join(fullMigrationsDir, entry);
+        if (fs.statSync(src).isDirectory()) {
+          fs.cpSync(src, path.join(tempMigrationsDir, entry), { recursive: true });
+        }
+      }
+
+      await bootstrap({ dataDir: legacyDataDir, migrationsDir: tempMigrationsDir });
+      const admin = await prisma.user.findFirstOrThrow();
+      const oldBatch = await prisma.databaseBatch.create({
+        data: {
+          name: 'Lote Loan Viejo',
+          fileName: 'old_loan.xlsx',
+          totalRecords: 1,
+          createdById: admin.id,
+        },
+      });
+      const oldAff = await prisma.affiliate.create({
+        data: {
+          batchId: oldBatch.id,
+          rowNumber: 1,
+          nss: '77788899900',
+        },
+      });
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "Loan" ("affiliateId", "financiera", "contrato", "estado", "fechaAlta", "importePrestamo", "descuentoMensual", "saldoPendiente") VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        oldAff.id,
+        'BANCO LEGACY',
+        'C-LEG',
+        'PRESTAMO OTORGADO',
+        new Date('2024-05-01T00:00:00.000Z').toISOString(),
+        120000,
+        2000,
+        80000
+      );
+
+      const migrated = await bootstrap({
+        dataDir: legacyDataDir,
+        migrationsDir: fullMigrationsDir,
+      });
+      expect(migrated.migrationsApplied).toContain(
+        '20261228141500_make_loan_importe_nullable'
+      );
+
+      const preserved = await prisma.loan.findFirstOrThrow({
+        where: { contrato: 'C-LEG' },
+      });
+      expect(Number(preserved.importePrestamo)).toBe(120000);
+
+      // Verificar que ahora sí acepta importePrestamo = null
+      const nullLoan = await prisma.loan.create({
+        data: {
+          affiliateId: oldAff.id,
+          financiera: 'BANCO NULL',
+          contrato: 'C-NULL',
+          estado: 'PRESTAMO OTORGADO',
+          fechaAlta: new Date('2025-01-01T00:00:00.000Z'),
+          importePrestamo: null,
+          descuentoMensual: '500.00',
+          saldoPendiente: '10000.00',
+        },
+      });
+      expect(nullLoan.importePrestamo).toBeNull();
+    } finally {
+      await bootstrap({ dataDir });
+      fs.rmSync(legacyRoot, { recursive: true, force: true });
+    }
   });
 });

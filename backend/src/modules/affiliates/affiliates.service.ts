@@ -208,7 +208,7 @@ function serializeAffiliateRecord(
       contrato: loan.contrato,
       estado: loan.estado,
       fechaAlta: loan.fechaAlta.toISOString(),
-      importePrestamo: Number(loan.importePrestamo),
+      importePrestamo: toNullableNumber(loan.importePrestamo),
       descuentoMensual: Number(loan.descuentoMensual),
       saldoPendiente: Number(loan.saldoPendiente),
     })),
@@ -335,7 +335,7 @@ export async function updateAffiliatePhone(
 
 export async function updateLoanImporte(
   loanId: number,
-  importePrestamo: number
+  importePrestamo: number | null
 ) {
   const existing = await prisma.loan.findUnique({
     where: { id: loanId },
@@ -346,11 +346,14 @@ export async function updateLoanImporte(
     throw new HttpError(404, 'Préstamo no encontrado.');
   }
 
-  const rounded = Number(importePrestamo.toFixed(2));
+  const nextValue =
+    importePrestamo === null
+      ? null
+      : new Prisma.Decimal(Number(importePrestamo.toFixed(2)).toFixed(2));
   const updated = await prisma.loan.update({
     where: { id: loanId },
     data: {
-      importePrestamo: new Prisma.Decimal(rounded.toFixed(2)),
+      importePrestamo: nextValue,
     },
   });
 
@@ -361,7 +364,7 @@ export async function updateLoanImporte(
     contrato: updated.contrato,
     estado: updated.estado,
     fechaAlta: updated.fechaAlta.toISOString(),
-    importePrestamo: Number(updated.importePrestamo),
+    importePrestamo: toNullableNumber(updated.importePrestamo),
     descuentoMensual: Number(updated.descuentoMensual),
     saldoPendiente: Number(updated.saldoPendiente),
   };
@@ -577,7 +580,7 @@ export async function exportBatchToExcel(batchId: number): Promise<{
         rowValues.push(
           loan.financiera,
           formatDateDdMmYyyy(loan.fechaAlta),
-          Number(loan.importePrestamo),
+          toNullableNumber(loan.importePrestamo),
           Number(loan.descuentoMensual),
           Number(loan.saldoPendiente)
         );
@@ -903,12 +906,17 @@ export async function exportBatchCrmToExcel(batchId: number): Promise<{
     const nss11 = affiliate.nss.trim().padStart(11, '0');
 
     for (const loan of affiliate.loans) {
-      const amount = Number(loan.importePrestamo);
+      const amount = toNullableNumber(loan.importePrestamo);
       const deduote = Number(loan.descuentoMensual);
       const pending = Number(loan.saldoPendiente);
       const crmId = buildCrmLoanId(nss11, loan.fechaAlta, amount);
       const formattedDate = formatDateDDMMYYYY(loan.fechaAlta);
       const installmentsResult = calculateCrmInstallments(amount, deduote);
+
+      const installmentsCell: ExcelJS.CellFormulaValue = {
+        formula: `IF(AND(ISNUMBER(E${excelRowNumber}),F${excelRowNumber}>0),ROUND(E${excelRowNumber}*1.8/F${excelRowNumber},0),"")`,
+        ...(installmentsResult !== null ? { result: installmentsResult } : {}),
+      };
 
       const row = sheet.addRow([
         crmId,
@@ -918,10 +926,7 @@ export async function exportBatchCrmToExcel(batchId: number): Promise<{
         amount,
         deduote,
         pending,
-        {
-          formula: `IF(F${excelRowNumber}>0,ROUND(E${excelRowNumber}*1.8/F${excelRowNumber},0),0)`,
-          result: installmentsResult,
-        },
+        installmentsCell,
       ]);
 
       // Texto estricto para preservar ceros a la izquierda y formato DD/MM/YYYY

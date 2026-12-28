@@ -44,4 +44,11 @@ describe('CRM export helpers', () => {
     expect(calculateCrmInstallments(50000, 0)).toBe(0);
     expect(calculateCrmInstallments(50000, -100)).toBe(0);
   });
+
+  it('omits trailing amountCode in CRM id and returns null installments when amount is null', () => {
+    expect(
+      buildCrmLoanId('03644912291', new Date('2025-07-23T00:00:00Z'), null)
+    ).toBe('03644912291-250723');
+    expect(calculateCrmInstallments(null, 776.77)).toBeNull();
+  });
 });

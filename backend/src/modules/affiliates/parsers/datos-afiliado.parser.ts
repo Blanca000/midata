@@ -12,7 +12,7 @@ export interface ParsedLoan {
   contrato: string;
   estado: string;
   fechaAlta: Date;
-  importePrestamo: number;
+  importePrestamo: number | null;
   descuentoMensual: number;
   saldoPendiente: number;
 }
@@ -510,7 +510,8 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
       const financiera = getCell('financiera');
       const contrato = getCell('contrato');
       const fechaAlta = parseDdMmYyyy(getCell('fechaAlta')) ?? new Date(Date.UTC(1970, 0, 1));
-      const importePrestamo = parseAmount(getCell('importePrestamo'));
+      // No copiar "Importe Préstamo" desde SISTRAP: siempre iniciar en null para captura manual
+      const importePrestamo: number | null = null;
       const descuentoMensual = parseAmount(getCell('descuentoMensual'));
       const saldoPendiente = parseAmount(getCell('saldoPendiente'));
 

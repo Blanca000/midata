@@ -21,10 +21,27 @@ export const updatePhoneSchema = z.object({
 export type UpdatePhoneInput = z.infer<typeof updatePhoneSchema>;
 
 export const updateLoanAmountSchema = z.object({
-  importePrestamo: z.coerce
-    .number({ invalid_type_error: 'Ingresa un importe numérico válido.' })
-    .finite('El importe debe ser un número válido.')
-    .min(0, 'El importe préstamo no puede ser negativo.'),
+  importePrestamo: z.preprocess(
+    (val) => {
+      if (val === null) {
+        return null;
+      }
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed === '') {
+          return null;
+        }
+        const parsed = Number(trimmed);
+        return Number.isNaN(parsed) ? val : parsed;
+      }
+      return val;
+    },
+    z
+      .number({ invalid_type_error: 'Ingresa un importe numérico válido.' })
+      .finite('El importe debe ser un número válido.')
+      .min(0, 'El importe préstamo no puede ser negativo.')
+      .nullable()
+  ),
 });
 
 export type UpdateLoanAmountInput = z.infer<typeof updateLoanAmountSchema>;
