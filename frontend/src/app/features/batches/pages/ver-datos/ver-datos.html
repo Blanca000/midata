@@ -102,9 +102,9 @@
                 Link NSS
               </th>
             }
-            <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap">
+            <!-- <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface text-right whitespace-nowrap">
               Liquidez Efectiva
-            </th>
+            </th> -->
             <th scope="col" class="px-gutter-sm py-gutter-sm font-body text-label-md text-on-surface text-center whitespace-nowrap">
               Detalle
             </th>
@@ -235,7 +235,7 @@
                         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
                           {{ copiedRowId() === row.id ? 'check' : 'content_copy' }}
                         </span>
-                        <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar CURP' }}</span>
+                        <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar URL' }}</span>
                       </button>
                     } @else {
                       <span
@@ -272,11 +272,11 @@
                 }
 
                 <!-- Liquidez Efectiva -->
-                <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
+                <!-- <td class="px-gutter-sm py-gutter-sm align-top text-right whitespace-nowrap">
                   <span class="font-mono text-mono-sm text-on-surface tabular-nums">
                     {{ formatCurrency(row.liquidezEfectiva) }}
                   </span>
-                </td>
+                </td> -->
 
                 <!-- Detalle -->
                 <td class="px-gutter-sm py-gutter-sm align-top text-center whitespace-nowrap">
@@ -367,7 +367,7 @@
 
     <aside
       aria-label="Detalle del afiliado"
-      class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-[620px] bg-surface border-l border-border-subtle shadow-xl flex flex-col"
+      class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-[860px] bg-surface border-l border-border-subtle shadow-xl flex flex-col"
     >
       <header
         class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-border-subtle bg-surface"
@@ -560,6 +560,117 @@
                     </tr>
                   }
                 </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <!-- Bloque 3: Detalle Concepto -->
+        <section aria-labelledby="concept-detail-heading" class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-gutter-xs">
+            <h3 id="concept-detail-heading" class="font-body text-label-lg text-on-surface">
+              Detalle Concepto
+            </h3>
+            <span class="font-body text-label-sm text-primary tabular-nums">
+              Total: {{ detail.conceptDetails.length }}
+              {{ detail.conceptDetails.length === 1 ? 'concepto' : 'conceptos' }}
+            </span>
+          </div>
+
+          @if (detail.conceptDetails.length === 0) {
+            <div
+              class="bg-surface-subtle border border-border-subtle rounded p-gutter-md text-center font-body text-label-sm text-on-surface-muted"
+            >
+              Sin detalle de concepto capturado.
+            </div>
+          } @else {
+            <div class="w-full overflow-x-auto border border-border-subtle rounded bg-surface">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-subtle border-b border-border-subtle">
+                  <tr>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      Grupo Familiar
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface min-w-[200px] whitespace-nowrap">
+                      Concepto
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      Componente
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      Fecha Inicial
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface whitespace-nowrap">
+                      Fecha Final
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      Porcentaje
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      Días
+                    </th>
+                    <th scope="col" class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface text-right whitespace-nowrap">
+                      Importe
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border-subtle">
+                  @for (item of detail.conceptDetails; track $index) {
+                    <tr class="hover:bg-surface-subtle transition-colors duration-state-change ease-state-change">
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums whitespace-nowrap">
+                        {{ item.grupoFamiliar }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-body text-label-sm text-on-surface min-w-[200px]">
+                        {{ item.concepto }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums whitespace-nowrap">
+                        {{ item.componente }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                        {{ item.fechaInicial }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface-muted tabular-nums whitespace-nowrap">
+                        {{ item.fechaFinal }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                        {{ item.porcentaje }}
+                      </td>
+                      <td class="px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap">
+                        {{ item.dias }}
+                      </td>
+                      <td
+                        [class]="
+                          item.importe < 0
+                            ? 'px-gutter-xs py-gutter-xs font-mono text-mono-sm text-error font-medium tabular-nums text-right whitespace-nowrap'
+                            : 'px-gutter-xs py-gutter-xs font-mono text-mono-sm text-on-surface tabular-nums text-right whitespace-nowrap'
+                        "
+                      >
+                        {{ formatCurrency(item.importe) }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+                @if (detail.totalConceptoGlobal !== null) {
+                  <tfoot class="bg-primary-container border-t border-primary/25">
+                    <tr>
+                      <td
+                        colspan="7"
+                        class="px-gutter-xs py-gutter-sm font-body text-label-sm font-semibold text-on-primary-container text-right whitespace-nowrap"
+                      >
+                        TOTAL CONCEPTO GLOBAL
+                      </td>
+                      <td
+                        [class]="
+                          detail.totalConceptoGlobal < 0
+                            ? 'px-gutter-xs py-gutter-sm font-mono text-mono-sm font-semibold text-error tabular-nums text-right whitespace-nowrap'
+                            : 'px-gutter-xs py-gutter-sm font-mono text-mono-sm font-semibold text-primary tabular-nums text-right whitespace-nowrap'
+                        "
+                      >
+                        {{ formatCurrency(detail.totalConceptoGlobal) }}
+                      </td>
+                    </tr>
+                  </tfoot>
+                }
               </table>
             </div>
           }

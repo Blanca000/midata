@@ -185,10 +185,11 @@ export class VerDatos implements OnInit {
     if (value === null || value === undefined || Number.isNaN(value)) {
       return '—';
     }
-    return `$ ${value.toLocaleString('en-US', {
+    const formatted = Math.abs(value).toLocaleString('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    })}`;
+    });
+    return value < 0 ? `-$ ${formatted}` : `$ ${formatted}`;
   }
 
   getPhoneDraft(affiliateId: number): string {

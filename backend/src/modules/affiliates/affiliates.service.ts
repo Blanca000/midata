@@ -116,9 +116,57 @@ function buildFilterWhere(
 }
 
 function serializeAffiliateRecord(
-  row: Prisma.AffiliateGetPayload<{ include: { loans: true } }>
+  row: Prisma.AffiliateGetPayload<{
+    include: { loans: true; conceptDetails: true };
+  }>
 ) {
   const links = buildAffiliateLinks(row, 'afiliado');
+
+  let conceptDetails: Array<{
+    grupoFamiliar: string;
+    concepto: string;
+    componente: string;
+    fechaInicial: string;
+    fechaFinal: string;
+    porcentaje: number;
+    dias: number;
+    importe: number;
+  }> = [];
+  let totalConceptoGlobal: number | null =
+    row.totalConceptoGlobal !== null && row.totalConceptoGlobal !== undefined
+      ? Number(row.totalConceptoGlobal)
+      : null;
+
+  if (row.conceptDetails.length > 0) {
+    conceptDetails = row.conceptDetails.map((detail) => ({
+      grupoFamiliar: String(detail.grupoFamiliar),
+      concepto: detail.concepto,
+      componente: String(detail.componente),
+      fechaInicial: detail.fechaInicial,
+      fechaFinal: detail.fechaFinal,
+      porcentaje: Number(detail.porcentaje),
+      dias: Number(detail.dias),
+      importe: Number(detail.importe),
+    }));
+  } else if (row.rawDetalleConcepto?.trim()) {
+    const parsedLegacy = parseDetalleConcepto(row.rawDetalleConcepto);
+    conceptDetails = parsedLegacy.concepts.map((item) => ({
+      grupoFamiliar: String(item.grupoFamiliar),
+      concepto: item.concepto,
+      componente: String(item.componente),
+      fechaInicial: item.fechaInicial,
+      fechaFinal: item.fechaFinal,
+      porcentaje: Number(item.porcentaje),
+      dias: Number(item.dias),
+      importe: Number(item.importe),
+    }));
+    if (totalConceptoGlobal === null) {
+      totalConceptoGlobal =
+        parsedLegacy.totalConceptoGlobal !== null
+          ? Number(parsedLegacy.totalConceptoGlobal)
+          : null;
+    }
+  }
 
   return {
     id: row.id,
@@ -146,6 +194,8 @@ function serializeAffiliateRecord(
     liquidezEfectiva: toNullableNumber(row.liquidezEfectiva),
     percepcionesActuales: toNullableNumber(row.percepcionesActuales),
     capacidadActualPct: toNullableNumber(row.capacidadActualPct),
+    totalConceptoGlobal,
+    conceptDetails,
     afiliadoStatus: row.afiliadoStatus,
     solicitanteStatus: row.solicitanteStatus,
     conceptoStatus: row.conceptoStatus,
@@ -196,6 +246,9 @@ export async function listBatchRecords(params: {
         loans: {
           orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
         },
+        conceptDetails: {
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        },
       },
     }),
     prisma.affiliate.count({ where }),
@@ -224,6 +277,9 @@ export async function getAffiliateDetailById(affiliateId: number) {
     include: {
       loans: {
         orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
+      },
+      conceptDetails: {
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       },
     },
   });
@@ -262,6 +318,9 @@ export async function updateAffiliatePhone(
     include: {
       loans: {
         orderBy: [{ fechaAlta: 'asc' }, { id: 'asc' }],
+      },
+      conceptDetails: {
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       },
     },
   });

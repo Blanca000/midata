@@ -220,7 +220,7 @@
                     <button
                       type="button"
                       (click)="copyCurpLink(row.id, row.linkCurp)"
-                      [attr.aria-label]="'Copiar link CURP para registro ' + row.id"
+                      [attr.aria-label]="'Copiar URL para registro ' + row.id"
                       [class]="
                         hasRowError(row.id)
                           ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer'
@@ -230,7 +230,7 @@
                       <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
                         {{ copiedRowId() === row.id ? 'check' : 'content_copy' }}
                       </span>
-                      <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar CURP' }}</span>
+                      <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar URL' }}</span>
                     </button>
                   } @else {
                     <span
@@ -302,7 +302,7 @@
                     <button
                       type="button"
                       (click)="copyCurpLink(row.id, row.linkCurp)"
-                      [attr.aria-label]="'Copiar link CURP para registro ' + row.id"
+                      [attr.aria-label]="'Copiar URL para registro ' + row.id"
                       [class]="
                         hasRowError(row.id)
                           ? 'inline-flex items-center justify-center gap-gutter-xs rounded border border-error-row-accent bg-surface text-error-row-accent hover:bg-surface-subtle px-gutter-sm py-gutter-xs font-body text-label-sm transition-colors duration-state-change ease-state-change cursor-pointer'
@@ -312,7 +312,7 @@
                       <span class="material-symbols-outlined text-[15px]" aria-hidden="true">
                         {{ copiedRowId() === row.id ? 'check' : 'content_copy' }}
                       </span>
-                      <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar CURP' }}</span>
+                      <span>{{ copiedRowId() === row.id ? 'Copiado' : 'Copiar URL' }}</span>
                     </button>
                   } @else {
                     <span

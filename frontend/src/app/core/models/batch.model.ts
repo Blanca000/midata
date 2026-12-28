@@ -63,6 +63,17 @@ export interface LoanItem {
   saldoPendiente: number;
 }
 
+export interface ConceptDetailItem {
+  grupoFamiliar: string;
+  concepto: string;
+  componente: string;
+  fechaInicial: string;
+  fechaFinal: string;
+  porcentaje: number;
+  dias: number;
+  importe: number;
+}
+
 export interface AffiliateRecordItem {
   id: number;
   batchId: number;
@@ -89,6 +100,8 @@ export interface AffiliateRecordItem {
   liquidezEfectiva: number | null;
   percepcionesActuales: number | null;
   capacidadActualPct: number | null;
+  totalConceptoGlobal: number | null;
+  conceptDetails: ConceptDetailItem[];
   afiliadoStatus: RecordStatus;
   solicitanteStatus: RecordStatus;
   conceptoStatus: RecordStatus;

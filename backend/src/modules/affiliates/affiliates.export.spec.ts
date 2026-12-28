@@ -10,6 +10,7 @@ import {
   exportBatchContactsToExcel,
   exportBatchCrmToExcel,
   exportBatchToExcel,
+  getAffiliateDetailById,
   listBatchRecords,
   resolveExportPersonalData,
 } from './affiliates.service';
@@ -575,5 +576,120 @@ describe('exporters use Datos del Solicitante personal fields without altering U
       await bootstrap({ dataDir });
       fs.rmSync(legacyRoot, { recursive: true, force: true });
     }
+  });
+
+  it('exposes conceptDetails (ordered by sortOrder) and numeric totalConceptoGlobal in detail API with rawDetalleConcepto fallback', async () => {
+    const admin = await prisma.user.findFirstOrThrow();
+    const detailBatch = await prisma.databaseBatch.create({
+      data: {
+        name: 'Lote Detail API',
+        fileName: 'detail.xlsx',
+        totalRecords: 3,
+        createdById: admin.id,
+      },
+    });
+
+    // 1) Estructurado en ConceptDetail
+    const aff1 = await prisma.affiliate.create({
+      data: {
+        batchId: detailBatch.id,
+        rowNumber: 1,
+        nss: '03644912291',
+        totalConceptoGlobal: '11786.67',
+        conceptDetails: {
+          create: [
+            {
+              sortOrder: 1,
+              grupoFamiliar: '01',
+              concepto: '301 - PRESTAMO',
+              componente: '00',
+              fechaInicial: '01/11/2026',
+              fechaFinal: '30/11/2026',
+              porcentaje: '0',
+              dias: '0',
+              importe: '-536.68',
+            },
+            {
+              sortOrder: 0,
+              grupoFamiliar: '01',
+              concepto: '002 - AGUINALDO',
+              componente: '00',
+              fechaInicial: '01/11/2026',
+              fechaFinal: '30/11/2026',
+              porcentaje: '100',
+              dias: '30',
+              importe: '5731.79',
+            },
+          ],
+        },
+      },
+    });
+
+    // 2) Legacy: solo rawDetalleConcepto, sin filas en ConceptDetail
+    const affLegacy = await prisma.affiliate.create({
+      data: {
+        batchId: detailBatch.id,
+        rowNumber: 2,
+        nss: '09988776655',
+        totalConceptoGlobal: null,
+        rawDetalleConcepto:
+          'Grupo Familiar\tConcepto\tComponente\tFecha Inicial\tFecha Final\tPorcentaje\tDias\tImporte\n' +
+          '02\t013 - PAGO ORDINARIO\t00\t01/12/2026\t31/12/2026\t100\t30\t$ 4,000.00\n' +
+          'TOTAL CONCEPTO GLOBAL $ 4,000.00',
+      },
+    });
+
+    // 3) Sin conceptos
+    const affEmpty = await prisma.affiliate.create({
+      data: {
+        batchId: detailBatch.id,
+        rowNumber: 3,
+        nss: '11122233344',
+      },
+    });
+
+    const d1 = await getAffiliateDetailById(aff1.id);
+    expect(typeof d1.totalConceptoGlobal).toBe('number');
+    expect(d1.totalConceptoGlobal).toBe(11786.67);
+    expect(d1.conceptDetails).toHaveLength(2);
+    // Ordenado estrictamente por sortOrder ASC
+    expect(d1.conceptDetails[0]).toEqual({
+      grupoFamiliar: '01',
+      concepto: '002 - AGUINALDO',
+      componente: '00',
+      fechaInicial: '01/11/2026',
+      fechaFinal: '30/11/2026',
+      porcentaje: 100,
+      dias: 30,
+      importe: 5731.79,
+    });
+    expect(d1.conceptDetails[1].importe).toBe(-536.68);
+    expect(typeof d1.conceptDetails[1].porcentaje).toBe('number');
+    expect(typeof d1.conceptDetails[1].dias).toBe('number');
+    expect(typeof d1.conceptDetails[1].importe).toBe('number');
+
+    const dLegacy = await getAffiliateDetailById(affLegacy.id);
+    expect(dLegacy.totalConceptoGlobal).toBe(4000);
+    expect(dLegacy.conceptDetails).toHaveLength(1);
+    expect(dLegacy.conceptDetails[0].grupoFamiliar).toBe('02');
+    expect(dLegacy.conceptDetails[0].componente).toBe('00');
+    expect(typeof dLegacy.conceptDetails[0].importe).toBe('number');
+
+    const dEmpty = await getAffiliateDetailById(affEmpty.id);
+    expect(dEmpty.totalConceptoGlobal).toBeNull();
+    expect(dEmpty.conceptDetails).toEqual([]);
+
+    // Confirmar que listBatchRecords (fuente del botón Ver en UI) también lo incluye
+    const list = await listBatchRecords({
+      batchId: detailBatch.id,
+      search: '',
+      filter: 'todos',
+      page: 1,
+      limit: 20,
+    });
+    const listItem1 = list.items.find((item) => item.id === aff1.id)!;
+    expect(listItem1.totalConceptoGlobal).toBe(11786.67);
+    expect(listItem1.conceptDetails).toHaveLength(2);
+    expect(listItem1.conceptDetails[0].concepto).toBe('002 - AGUINALDO');
   });
 });
