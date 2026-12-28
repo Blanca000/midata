@@ -7,12 +7,19 @@ import {
   RECORD_STATUS,
 } from '../affiliates/status.constants';
 import { CaptureStep } from '../affiliates/url-builder';
-import { parseDatosAfiliado } from '../affiliates/parsers/datos-afiliado.parser';
+import {
+  parseDatosAfiliado,
+  ParsedDatosAfiliado,
+} from '../affiliates/parsers/datos-afiliado.parser';
 import {
   parseDatosSolicitante,
+  ParsedDatosSolicitante,
   resolvePhoneOutcome,
 } from '../affiliates/parsers/datos-solicitante.parser';
-import { parseDetalleConcepto } from '../affiliates/parsers/detalle-concepto.parser';
+import {
+  parseDetalleConcepto,
+  ParsedDetalleConcepto,
+} from '../affiliates/parsers/detalle-concepto.parser';
 import { CaptureEntryInput } from './capture.schema';
 
 export interface CaptureConflict {
@@ -56,16 +63,22 @@ function toDecimal(value: number): Prisma.Decimal {
   return new Prisma.Decimal(value.toFixed(2));
 }
 
+type PreparsedCapture =
+  | { step: 'afiliado'; parsed: ParsedDatosAfiliado }
+  | { step: 'solicitante'; parsed: ParsedDatosSolicitante }
+  | { step: 'concepto'; parsed: ParsedDetalleConcepto };
+
 /**
- * Ejecuta el parser correspondiente a la etapa dentro de la misma transacción.
+ * Persiste los datos ya parseados fuera de la transacción para mantener mínimo
+ * el tiempo de bloqueo exclusivo de escritura en SQLite.
  */
-async function onCaptureSaved(
+async function persistParsedCapture(
   tx: Prisma.TransactionClient,
-  step: CaptureStep,
   affiliateId: number,
-  rawText: string
+  preparsed: PreparsedCapture
 ): Promise<void> {
-  if (step === 'afiliado') {
+  if (preparsed.step === 'afiliado') {
+    const parsed = preparsed.parsed;
     const existing = await tx.affiliate.findUnique({
       where: { id: affiliateId },
       select: {
@@ -76,8 +89,6 @@ async function onCaptureSaved(
         telefono: true,
       },
     });
-
-    const parsed = parseDatosAfiliado(rawText);
 
     const updateData: Prisma.AffiliateUpdateInput = {
       solicitudCount: parsed.solicitudCount,
@@ -197,13 +208,13 @@ async function onCaptureSaved(
     return;
   }
 
-  if (step === 'solicitante') {
+  if (preparsed.step === 'solicitante') {
+    const parsed = preparsed.parsed;
     const current = await tx.affiliate.findUnique({
       where: { id: affiliateId },
       select: { sexo: true, solicitudCount: true },
     });
 
-    const parsed = parseDatosSolicitante(rawText);
     const phoneOutcome = resolvePhoneOutcome(
       parsed.telefono,
       current?.solicitudCount ?? 0
@@ -237,8 +248,8 @@ async function onCaptureSaved(
     return;
   }
 
-  // step === 'concepto'
-  const parsed = parseDetalleConcepto(rawText);
+  // preparsed.step === 'concepto'
+  const parsed = preparsed.parsed;
   await tx.affiliate.update({
     where: { id: affiliateId },
     data: {
@@ -418,9 +429,37 @@ export async function saveBatchCapturePage(
     };
   }
 
-  // 3) Guardar atómicamente texto crudo y hash SHA-256
+  // 3) Parsear fuera de la transacción SQLite (cediendo el event loop entre filas en Electron)
+  const preparedEntries: Array<{
+    affiliateId: number;
+    rawText: string;
+    hash: string;
+    preparsed: PreparsedCapture;
+  }> = [];
+
+  for (let i = 0; i < nonEmptyEntries.length; i++) {
+    if (i > 0) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    const entry = nonEmptyEntries[i];
+    const preparsed: PreparsedCapture =
+      step === 'afiliado'
+        ? { step: 'afiliado', parsed: parseDatosAfiliado(entry.rawText) }
+        : step === 'solicitante'
+          ? { step: 'solicitante', parsed: parseDatosSolicitante(entry.rawText) }
+          : { step: 'concepto', parsed: parseDetalleConcepto(entry.rawText) };
+
+    preparedEntries.push({
+      affiliateId: entry.affiliateId,
+      rawText: entry.rawText,
+      hash: entry.hash,
+      preparsed,
+    });
+  }
+
+  // 4) Guardar atómicamente texto crudo, hash SHA-256 y campos ya parseados
   await prisma.$transaction(async (tx) => {
-    for (const entry of nonEmptyEntries) {
+    for (const entry of preparedEntries) {
       await tx.affiliate.update({
         where: { id: entry.affiliateId },
         data: {
@@ -429,7 +468,7 @@ export async function saveBatchCapturePage(
         } as Prisma.AffiliateUpdateInput,
       });
 
-      await onCaptureSaved(tx, step, entry.affiliateId, entry.rawText);
+      await persistParsedCapture(tx, entry.affiliateId, entry.preparsed);
     }
   });
 

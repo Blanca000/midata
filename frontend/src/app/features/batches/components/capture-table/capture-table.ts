@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -29,6 +30,7 @@ const PAGE_SIZE = 20;
 export class CaptureTable implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly batchService = inject(BatchService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly step = input.required<CaptureStep>();
   readonly title = input.required<string>();
@@ -38,6 +40,10 @@ export class CaptureTable implements OnInit {
   readonly pagination = signal<PaginationMeta | null>(null);
   readonly isLoading = signal(true);
   readonly isSaving = signal(false);
+
+  // Almacén en memoria para textos/HTML grandes pegados (evita insertarlos en el DOM del textarea)
+  private readonly pastedPayloads = new Map<number, string>();
+  readonly pastedMeta = signal<Record<number, { label: string }>>({});
 
   // Estado por fila (página actual)
   readonly draftTexts = signal<Record<number, string>>({});
@@ -85,6 +91,14 @@ export class CaptureTable implements OnInit {
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.clearAllPastedPayloads();
+      if (this.copiedTimer) {
+        clearTimeout(this.copiedTimer);
+        this.copiedTimer = null;
+      }
+    });
+
     const idParam = this.route.parent?.snapshot.paramMap.get('batchId') ?? '';
     const numericId = Number(idParam);
     if (Number.isInteger(numericId) && numericId > 0) {
@@ -107,7 +121,97 @@ export class CaptureTable implements OnInit {
     return this.draftTexts()[affiliateId] ?? '';
   }
 
+  hasPastedPayload(affiliateId: number): boolean {
+    return Boolean(this.pastedMeta()[affiliateId]);
+  }
+
+  getPastedLabel(affiliateId: number): string {
+    return this.pastedMeta()[affiliateId]?.label ?? '';
+  }
+
+  onPaste(affiliateId: number, event: ClipboardEvent): void {
+    const raw = event.clipboardData?.getData('text') ?? '';
+    if (!raw) {
+      return;
+    }
+
+    // Interceptar textos multilínea o extensos (HTML SISTRAP, Datos Solicitante, Detalle Concepto)
+    // para no renderizar cientos de KB dentro del DOM del textarea.
+    if (raw.includes('\n') || raw.length >= 160) {
+      event.preventDefault();
+      this.pastedPayloads.set(affiliateId, raw);
+
+      const label =
+        raw.length >= 1024
+          ? `${(raw.length / 1024).toFixed(0)} KB`
+          : `${raw.length} car.`;
+
+      this.pastedMeta.update((current) => ({
+        ...current,
+        [affiliateId]: { label },
+      }));
+
+      // Limpiar texto corto previo del input para mostrar solo el placeholder de estado
+      if (this.draftTexts()[affiliateId]) {
+        this.draftTexts.update((current) => {
+          const next = { ...current };
+          delete next[affiliateId];
+          return next;
+        });
+      }
+
+      if (this.errorReasons()[affiliateId]) {
+        this.errorReasons.update((current) => {
+          const next = { ...current };
+          delete next[affiliateId];
+          return next;
+        });
+      }
+    }
+  }
+
+  clearPastedRow(affiliateId: number): void {
+    this.pastedPayloads.delete(affiliateId);
+    if (this.pastedMeta()[affiliateId]) {
+      this.pastedMeta.update((current) => {
+        const next = { ...current };
+        delete next[affiliateId];
+        return next;
+      });
+    }
+    if (this.draftTexts()[affiliateId]) {
+      this.draftTexts.update((current) => {
+        const next = { ...current };
+        delete next[affiliateId];
+        return next;
+      });
+    }
+    if (this.errorReasons()[affiliateId]) {
+      this.errorReasons.update((current) => {
+        const next = { ...current };
+        delete next[affiliateId];
+        return next;
+      });
+    }
+  }
+
+  private clearAllPastedPayloads(): void {
+    this.pastedPayloads.clear();
+    this.pastedMeta.set({});
+  }
+
   onDraftChange(affiliateId: number, value: string): void {
+    // Si el usuario edita o borra manualmente, eliminar cualquier HTML previo en el Map
+    // para evitar enviar un pegado anterior por error.
+    if (this.pastedPayloads.has(affiliateId)) {
+      this.pastedPayloads.delete(affiliateId);
+      this.pastedMeta.update((current) => {
+        const next = { ...current };
+        delete next[affiliateId];
+        return next;
+      });
+    }
+
     this.draftTexts.update((current) => ({
       ...current,
       [affiliateId]: value,
@@ -170,7 +274,8 @@ export class CaptureTable implements OnInit {
 
     const payload = currentRows.map((row) => ({
       affiliateId: row.id,
-      rawText: this.getDraftText(row.id),
+      rawText:
+        this.pastedPayloads.get(row.id) ?? this.getDraftText(row.id),
     }));
 
     this.batchService
@@ -178,6 +283,7 @@ export class CaptureTable implements OnInit {
       .pipe(finalize(() => this.isSaving.set(false)))
       .subscribe({
         next: (response) => {
+          this.clearAllPastedPayloads();
           this.draftTexts.set({});
           this.errorReasons.set({});
 
@@ -195,14 +301,18 @@ export class CaptureTable implements OnInit {
             const conflictBody = err.error as CaptureConflictResponse;
             const nextErrors: Record<number, string> = {};
             const nextDrafts = { ...this.draftTexts() };
+            const nextMeta = { ...this.pastedMeta() };
 
             for (const conflict of conflictBody?.conflicts ?? []) {
               nextErrors[conflict.affiliateId] = conflict.reason;
               nextDrafts[conflict.affiliateId] = '';
+              this.pastedPayloads.delete(conflict.affiliateId);
+              delete nextMeta[conflict.affiliateId];
             }
 
             this.errorReasons.set(nextErrors);
             this.draftTexts.set(nextDrafts);
+            this.pastedMeta.set(nextMeta);
             this.errorMessage.set(
               conflictBody?.message ||
                 'Se detectaron textos duplicados. Corrige las filas resaltadas.'
@@ -232,6 +342,7 @@ export class CaptureTable implements OnInit {
     this.errorMessage.set(null);
     this.errorReasons.set({});
     this.draftTexts.set({});
+    this.clearAllPastedPayloads();
 
     if (bannerMessage) {
       this.successMessage.set(bannerMessage);

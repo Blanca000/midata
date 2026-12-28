@@ -321,8 +321,19 @@ function selectMostRecentSolicitud($: cheerio.CheerioAPI): {
   };
 }
 
+/**
+ * Elimina comentarios HTML y bloques <script>/<style> con regex no codiciosas
+ * antes de cargar en Cheerio para reducir trabajo síncrono de DOM/CPU.
+ */
+function stripHeavyHtmlNoise(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+}
+
 export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado {
-  const html = decodeLatin1OrUtf8(input);
+  const html = stripHeavyHtmlNoise(decodeLatin1OrUtf8(input));
   const $ = cheerio.load(html);
 
   const result: ParsedDatosAfiliado = {
@@ -358,7 +369,7 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
     result.nss = `${hiddenNssRaw.padStart(10, '0')}${hiddenVerifRaw}`;
   }
 
-  // 1) Sección DATOS AFILIADO (tabla interna que contiene la cabecera DATOS AFILIADO)
+  // 1) y 4) Una sola pasada sobre tablas internas para DATOS AFILIADO y PRÉSTAMOS
   $('table').each((_, tbl) => {
     const $tbl = $(tbl);
     if ($tbl.find('table').length > 0) {
@@ -366,81 +377,47 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
     }
 
     const tableText = normalizeText($tbl.text());
-    if (!tableText.includes('DATOS AFILIADO')) {
-      return;
-    }
+    const rows = $tbl.find('tr').toArray();
 
-    $tbl.find('tr').each((__, tr) => {
-      const cells = $(tr).children('td, th').toArray();
-      for (let i = 0; i < cells.length - 1; i++) {
-        const label = normalizeText($(cells[i]).text()).replace(/:$/, '').trim();
-        const value = cleanCellText($(cells[i + 1]).text());
-        if (!label || !value) {
-          continue;
-        }
+    // Sección DATOS AFILIADO
+    if (tableText.includes('DATOS AFILIADO')) {
+      for (const tr of rows) {
+        const cells = $(tr).children('td, th').toArray();
+        for (let i = 0; i < cells.length - 1; i++) {
+          const label = normalizeText($(cells[i]).text()).replace(/:$/, '').trim();
+          const value = cleanCellText($(cells[i + 1]).text());
+          if (!label || !value) {
+            continue;
+          }
 
-        if (label === 'NSS' && !visibleNss) {
-          visibleNss = normalizeVisibleNss(value);
-        } else if (label === 'APELLIDO PATERNO' && !result.apellidoPaterno) {
-          result.apellidoPaterno = value;
-        } else if (label === 'APELLIDO MATERNO' && !result.apellidoMaterno) {
-          result.apellidoMaterno = value;
-        } else if ((label === 'NOMBRE(S)' || label === 'NOMBRE') && !result.nombre) {
-          result.nombre = value;
-        } else if (label === 'SEXO' && !result.sexo) {
-          result.sexo = value;
-        } else if (label === 'CURP' && !result.curp) {
-          result.curp = value.toUpperCase();
-        } else if (label === 'DELEGACION' && !result.delegacion) {
-          result.delegacion = value;
-        } else if (label === 'SUBDELEGACION' && !result.subdelegacion) {
-          result.subdelegacion = value;
+          if (label === 'NSS' && !visibleNss) {
+            visibleNss = normalizeVisibleNss(value);
+          } else if (label === 'APELLIDO PATERNO' && !result.apellidoPaterno) {
+            result.apellidoPaterno = value;
+          } else if (label === 'APELLIDO MATERNO' && !result.apellidoMaterno) {
+            result.apellidoMaterno = value;
+          } else if ((label === 'NOMBRE(S)' || label === 'NOMBRE') && !result.nombre) {
+            result.nombre = value;
+          } else if (label === 'SEXO' && !result.sexo) {
+            result.sexo = value;
+          } else if (label === 'CURP' && !result.curp) {
+            result.curp = value.toUpperCase();
+          } else if (label === 'DELEGACION' && !result.delegacion) {
+            result.delegacion = value;
+          } else if (label === 'SUBDELEGACION' && !result.subdelegacion) {
+            result.subdelegacion = value;
+          }
         }
       }
-    });
-  });
-
-  // 2) Sección SOLICITUDES ASOCIADAS AL AFILIADO (div#solsPensionLabel)
-  const solicitudSelection = selectMostRecentSolicitud($);
-  result.solicitudCount = solicitudSelection.solicitudCount;
-  result.firstIdSolicitud = solicitudSelection.selectedIdSolicitud;
-  result.tipoPension = solicitudSelection.selectedTipoPension;
-
-  if (result.solicitudCount === 0) {
-    result.solicitanteStatus = RECORD_STATUS.SIN_DATOS;
-    result.phoneStatus = PHONE_STATUS.SIN_TELEFONO_NI_URL;
-    result.telefono = 'S/D';
-  }
-
-  // 3) Sección RESULTADOS DE NÓMINA (solo parámetros de Detalle Concepto; no sobrescribe tipoPension)
-  const nominaElements = $('[onclick*="detallePagoNomina"]');
-  if (nominaElements.length > 0) {
-    const firstEl = $(nominaElements[0]);
-    const onclickAttr = firstEl.attr('onclick') ?? '';
-    const match = onclickAttr.match(
-      /detallePagoNomina\s*\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*\)/i
-    );
-
-    if (match) {
-      result.latestIdPago = match[1].trim() || null;
-      nominaNss = normalizeNss(match[2].trim());
-      result.latestIdPeriodo = match[3].trim() || null;
-      result.latestIdGrupoFamiliar = match[4].trim() || null;
-    }
-  } else {
-    result.conceptoStatus = RECORD_STATUS.SIN_DATOS;
-  }
-
-  // 4) Sección PRÉSTAMOS OTORGADOS POR LAS INSTITUCIONES FINANCIERAS
-  $('table').each((_, tbl) => {
-    const $tbl = $(tbl);
-    // Tomar únicamente la tabla más interna de préstamos para evitar duplicar filas
-    if ($tbl.find('table').length > 0) {
       return;
     }
 
-    const rows = $tbl.find('tr').toArray();
-    if (rows.length < 2) {
+    // Sección PRÉSTAMOS OTORGADOS POR LAS INSTITUCIONES FINANCIERAS
+    if (
+      rows.length < 2 ||
+      !tableText.includes('ENTIDAD FINANCIERA') ||
+      !tableText.includes('SALDO PENDIENTE')
+    ) {
       return;
     }
 
@@ -509,7 +486,8 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
 
       const financiera = getCell('financiera');
       const contrato = getCell('contrato');
-      const fechaAlta = parseDdMmYyyy(getCell('fechaAlta')) ?? new Date(Date.UTC(1970, 0, 1));
+      const fechaAlta =
+        parseDdMmYyyy(getCell('fechaAlta')) ?? new Date(Date.UTC(1970, 0, 1));
       // No copiar "Importe Préstamo" desde SISTRAP: siempre iniciar en null para captura manual
       const importePrestamo: number | null = null;
       const descuentoMensual = parseAmount(getCell('descuentoMensual'));
@@ -530,6 +508,37 @@ export function parseDatosAfiliado(input: string | Buffer): ParsedDatosAfiliado 
       });
     }
   });
+
+  // 2) Sección SOLICITUDES ASOCIADAS AL AFILIADO (div#solsPensionLabel)
+  const solicitudSelection = selectMostRecentSolicitud($);
+  result.solicitudCount = solicitudSelection.solicitudCount;
+  result.firstIdSolicitud = solicitudSelection.selectedIdSolicitud;
+  result.tipoPension = solicitudSelection.selectedTipoPension;
+
+  if (result.solicitudCount === 0) {
+    result.solicitanteStatus = RECORD_STATUS.SIN_DATOS;
+    result.phoneStatus = PHONE_STATUS.SIN_TELEFONO_NI_URL;
+    result.telefono = 'S/D';
+  }
+
+  // 3) Sección RESULTADOS DE NÓMINA (solo parámetros de Detalle Concepto; no sobrescribe tipoPension)
+  const nominaElements = $('[onclick*="detallePagoNomina"]');
+  if (nominaElements.length > 0) {
+    const firstEl = $(nominaElements[0]);
+    const onclickAttr = firstEl.attr('onclick') ?? '';
+    const match = onclickAttr.match(
+      /detallePagoNomina\s*\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*\)/i
+    );
+
+    if (match) {
+      result.latestIdPago = match[1].trim() || null;
+      nominaNss = normalizeNss(match[2].trim());
+      result.latestIdPeriodo = match[3].trim() || null;
+      result.latestIdGrupoFamiliar = match[4].trim() || null;
+    }
+  } else {
+    result.conceptoStatus = RECORD_STATUS.SIN_DATOS;
+  }
 
   if (!result.nss) {
     result.nss = nominaNss ?? visibleNss;

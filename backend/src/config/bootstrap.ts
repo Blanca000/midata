@@ -158,9 +158,12 @@ export async function bootstrap(
     JWT_SECRET: jwtSecret,
   });
 
-  // 4) Inicializar PrismaClient y activar PRAGMAs de SQLite
+  // 4) Inicializar PrismaClient y activar PRAGMAs de SQLite optimizados para WAL
   const client = await initPrisma(databaseUrl);
   await client.$queryRawUnsafe('PRAGMA journal_mode = WAL;');
+  await client.$executeRawUnsafe('PRAGMA synchronous = NORMAL;');
+  await client.$queryRawUnsafe('PRAGMA busy_timeout = 5000;');
+  await client.$queryRawUnsafe('PRAGMA wal_autocheckpoint = 2000;');
   await client.$executeRawUnsafe('PRAGMA foreign_keys = ON;');
 
   // 5) Aplicar migraciones SQLite de forma idempotente en _midata_migrations

@@ -325,25 +325,49 @@
                 </td>
               }
 
-              <!-- Pegar Aquí (textarea compacto de 1 línea para preservar saltos de línea del HTML) -->
+              <!-- Pegar Aquí (intercepta paste en memoria para evitar congelar el DOM con HTML grande) -->
               <td class="px-gutter-sm py-gutter-xs whitespace-nowrap">
                 <div class="flex flex-col gap-gutter-xs">
-                  <textarea
-                    rows="1"
-                    [ngModel]="getDraftText(row.id)"
-                    (ngModelChange)="onDraftChange(row.id, $event)"
-                    [placeholder]="
-                      row.hasRawData ? 'Capturado ✓ (reemplazar)' : 'Pegar aquí'
-                    "
-                    [attr.aria-label]="'Pegar aquí para registro ' + row.id"
-                    [attr.aria-invalid]="hasRowError(row.id) ? 'true' : null"
-                    [title]="getRowError(row.id) || ''"
-                    [class]="
-                      hasRowError(row.id)
-                        ? 'w-44 h-8 resize-none overflow-hidden bg-surface text-error-row-accent placeholder:text-error-row-accent/70 border border-error-row-accent rounded px-gutter-sm py-gutter-xs font-body text-label-sm leading-5 focus:outline-none focus:ring-1 focus:ring-error-row-accent'
-                        : 'w-44 h-8 resize-none overflow-hidden bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm leading-5 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary'
-                    "
-                  ></textarea>
+                  <div class="inline-flex items-center gap-gutter-xs">
+                    <textarea
+                      rows="1"
+                      spellcheck="false"
+                      autocomplete="off"
+                      [ngModel]="getDraftText(row.id)"
+                      (ngModelChange)="onDraftChange(row.id, $event)"
+                      (paste)="onPaste(row.id, $event)"
+                      [placeholder]="
+                        hasPastedPayload(row.id)
+                          ? 'Listo ✓ (' + getPastedLabel(row.id) + ')'
+                          : row.hasRawData
+                            ? 'Capturado ✓ (reemplazar)'
+                            : 'Pegar aquí'
+                      "
+                      [attr.aria-label]="'Pegar aquí para registro ' + row.id"
+                      [attr.aria-invalid]="hasRowError(row.id) ? 'true' : null"
+                      [title]="getRowError(row.id) || (hasPastedPayload(row.id) ? 'Pegado en memoria listo para guardar. Pega de nuevo para sobrescribir o usa × para limpiar.' : '')"
+                      [class]="
+                        hasRowError(row.id)
+                          ? 'w-44 h-8 resize-none overflow-hidden bg-surface text-error-row-accent placeholder:text-error-row-accent/70 border border-error-row-accent rounded px-gutter-sm py-gutter-xs font-body text-label-sm leading-5 focus:outline-none focus:ring-1 focus:ring-error-row-accent'
+                          : hasPastedPayload(row.id)
+                            ? 'w-44 h-8 resize-none overflow-hidden bg-primary-container/60 text-on-primary-container placeholder:text-primary placeholder:font-medium border border-primary/50 rounded px-gutter-sm py-gutter-xs font-body text-label-sm leading-5 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary'
+                            : 'w-44 h-8 resize-none overflow-hidden bg-surface text-on-surface placeholder:text-placeholder border border-border-subtle rounded px-gutter-sm py-gutter-xs font-body text-label-sm leading-5 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary'
+                      "
+                    ></textarea>
+                    @if (hasPastedPayload(row.id)) {
+                      <button
+                        type="button"
+                        (click)="clearPastedRow(row.id)"
+                        [attr.aria-label]="'Limpiar pegado de registro ' + row.rowNumber"
+                        title="Limpiar pegado"
+                        class="inline-flex items-center justify-center w-6 h-6 rounded border border-border-subtle bg-surface text-on-surface-muted hover:text-error hover:border-error hover:bg-error-row-surface/50 transition-colors duration-state-change ease-state-change cursor-pointer shrink-0"
+                      >
+                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">
+                          close
+                        </span>
+                      </button>
+                    }
+                  </div>
                   @if (getRowError(row.id); as reason) {
                     <span class="font-body text-[11px] leading-tight text-error-row-text max-w-[176px] whitespace-normal">
                       {{ reason }}
